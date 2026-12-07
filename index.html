@@ -289,7 +289,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <input type="hidden" id="ex" value="1">
 </div>
 </div>
-<div class="legend"><span><i></i>Corrected shot</span><span><i class="d"></i>Where it lands if dialled at the flat map distance (no height correction)</span><span><i class="o"></i>Dispersion at this range</span><span><i class="r"></i>Reachable ground (min–max range)</span><span>3D: drag to rotate · scroll to zoom · right-drag to pan</span></div>
+<div class="legend"><span><i></i>Corrected shot</span><span><i class="o"></i>Dispersion at this range</span><span><i class="r"></i>Reachable ground (min–max range)</span><span>3D: drag to rotate · scroll to zoom · right-drag to pan</span></div>
 <section class="bk" id="bk" data-m="map">
 <div class="bkhead"><h2>Enemy bunkers</h2><button type="button" class="mini bkx" id="bkClose" aria-label="Close bunker panel">Close<kbd>B</kbd></button><p class="hint">Lay out the enemy's bunker on the map at true scale (5 m build grid) and see how many shells it takes. Fire applies real damage.</p></div>
 <div class="bkctl">
@@ -311,7 +311,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <button type="button" class="mini hx" id="helpX">Close</button>
 <h2>Shortcuts</h2>
 <div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>W</kbd> world map</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
-<p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Dashed: where a flat-dialled shell lands. Red ring: dispersion. Blue: ground in reach.</p>
+<p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
 <h2>How the solution is worked out</h2>
 <div class="cols">
 <p><b>Map and heights.</b> Region maps and terrain were extracted from the game files. The map is 2184 m wide; heights are sampled every 2 m. Wherever the map shows water, ground below 0 m is treated as the water surface (0 m), since shells burst there rather than on the river or sea bed.</p>
@@ -1180,15 +1180,6 @@ function build(){
    const y=S.hc?hG+x*S.tn*(1-x/S.Rh):hG+x*S.tn*(1-x/dA)+(hT-hG)*x/dA; // without height correction: land on the target's ground
    arc.push(v(p.e,y,p.n))}
   grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arc),new THREE.LineBasicMaterial({color:0xb8291a})))}
- if(dA>0&&S.hc&&Math.abs(S.dh)>0.5){
-  const top=dA/2,stp=dA/N;let prev=null;
-  for(let x=0;x<=dA*2.5;x+=stp){const p=hor(x),y=hG+x*S.tn*(1-x/dA),g=H(p.e,p.n);
-   if(x>top&&y<=g){ // crossed the ground: interpolate the exact touchdown
-    if(prev){const t=(prev.y-prev.g)/((prev.y-prev.g)-(y-g)),xe=prev.x+(x-prev.x)*t,pe=hor(xe);flat.push(v(pe.e,hG+xe*S.tn*(1-xe/dA),pe.n))}
-    break}
-   flat.push(v(p.e,y,p.n));prev={x,y,g}}
-  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(flat),new THREE.LineDashedMaterial({color:0x222222,dashSize:3*sc,gapSize:2*sc}));l.computeLineDistances();grp.add(l);
-  if(flat.length>1)tags.push({el:tag("Flat dial lands here"),p:flat[flat.length-1].clone().add(new THREE.Vector3(0,5*sc,0))})}
  if(isMap&&namesOn){let n3=0;for(const r of REGIONS){const L=LB[r.id];if(!L)continue;const o=offOf(r.id);
    for(const m of L){const x=m.x+o.x,y=m.y+o.y;if(Math.abs(x-tcx)>tspan/2-20||Math.abs(-y-tcn)>tspan/2-20||n3>80)continue;
     if(m.k<2&&Math.min(Math.hypot(x-G.e,y+G.n),Math.hypot(x-T.e,y+T.n))>350)continue;n3++; // towns everywhere, area names only near gun and target
