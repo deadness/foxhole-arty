@@ -35,7 +35,7 @@ legend{font:700 18px "Barlow Condensed",sans-serif;padding:0 0 4px}
 label{display:block;font-size:13px;color:#d5dfea}
 input,select,button{font:inherit;font-size:16px}
 input[type=number],select{width:100%;min-height:44px;margin-top:3px;padding:6px 8px;border-radius:6px;border:1px solid #ffffff40;background:#00000030;color:var(--pin)}
-select option,select optgroup{color:#111}
+select option,select optgroup{color:#eef3f9;background:#15253a}select optgroup{color:#9fb0c2;font-style:normal}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #ffd35c;outline-offset:2px}
 input:disabled{opacity:.45}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--pin)}
@@ -180,16 +180,16 @@ body:not(.bkopen) .out>.bk{display:none}
 <main class="wrap">
 <form class="panel" id="f" autocomplete="off">
 <div class="brand"><h1>Foxhole 3D Artillery</h1><button type="button" class="mini" id="helpBtn" title="Help and shortcuts (?)">? Help</button></div>
-<fieldset>
+<fieldset hidden>
 <div class="seg" role="group" aria-label="Mode">
 <button type="button" id="mMap" aria-pressed="true">Map</button>
 <button type="button" id="mSpot" aria-pressed="false">Spotter</button>
 </div>
 </fieldset>
 <fieldset data-m="map">
-<legend>Region</legend>
-<button type="button" class="regbtn" id="rgBtn"><span id="rgName">Loading…</span><span class="chg">Change on the world map</span></button>
-<p class="hint">First click sets the gun, every click after sets the target. Drag either marker to move it; drag the map to pan, scroll to zoom. Neighbouring regions are stitched around it, so long-range guns like the Storm Cannon can aim across the border.</p>
+<legend>Location</legend>
+<button type="button" class="regbtn" id="rgBtn"><span id="rgName">Loading…</span><span class="chg">Jump to a region on the world map</span></button>
+<p class="hint">First click sets the gun, every click after sets the target. Drag either marker to move it; drag the map to pan, scroll to zoom. The whole world is one map: pan or jump anywhere, and aim across region borders.</p>
 </fieldset>
 <fieldset>
 <legend>Weapon</legend>
@@ -376,7 +376,7 @@ let saved={};try{saved=JSON.parse(localStorage.getItem("fhArty3")||"{}")}catch(e
 if(saved.v!==5&&saved.v!==6)saved.hc=true; // v5: height correction back on by default (field reports: downhill shots carry past max range)
 if(saved.v!==6){if("ws" in saved)saved.ws=Math.round(Math.max(0,Math.min(100,+saved.ws||0))/20);delete saved.wk} // v6: wind in levels 0-5, drift per level
 for(const k of ids){const v=k in saved?saved[k]:DEF[k];const el=$(k);if(el.type==="checkbox")el.checked=!!v;else el.value=v}
-let mode=saved.mode||"map";
+let mode="map"; // spotter mode is switched off for now
 const MP={rg:saved.rg||"DeadlandsHex",g:saved.g||null,t:saved.t||null,imp:Array.isArray(saved.imp)?saved.imp:[],tool:""};
 const num=k=>{const v=parseFloat($(k).value);return isFinite(v)?v:0};
 const rad=Math.PI/180;
@@ -418,7 +418,10 @@ function hIn(REG,x,y){
 }
 function waterIn(REG,x,y){ // the region map paints water blue-grey
  const u=Math.floor((x+HEXW/2)/PX),v=Math.floor((y+HEXH/2)/PX);if(u<0||v<0||u>=1024||v>=888)return true;
- const o=(v*1024+u)*4,p=REG.px,r=p[o],g=p[o+1],b=p[o+2];return b>r+10&&g>r+3}
+ const o=(v*1024+u)*4,p=pxOf(REG);if(!p)return false;const r=p[o],g=p[o+1],b=p[o+2];return b>r+10&&g>r+3}
+function pxOf(R){ // map pixels for the water test, read on first use
+ if(!R.px&&R.img){const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(R.img,0,0,1024,888);R.px=g.getImageData(0,0,1024,888).data}return R.px}
+const cutOf=(R,big)=>big?(R.cut||(R.cut=hexCut(R.img,1024,888))):R.cutS; // full-size cut made the first time it is drawn large
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error(src));i.src=src})}
 function pixels(im){const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);return g.getImageData(0,0,c.width,c.height).data}
 function heights(im){const d=pixels(im),h=new Float32Array(im.width*im.height);
@@ -428,11 +431,14 @@ function objects(im){const d=pixels(im),n=im.width*im.height,b=new Uint8Array(n*
  for(let i=0;i<n;i++){b[i*3]=d[i*4];b[i*3+1]=d[i*4+1];b[i*3+2]=d[i*4+2]}
  const v=new Int16Array(b.buffer,0,Math.floor(b.length/2)),nt=v[0]*32768+v[1],nb=v[2]*32768+v[3];
  return {trees:v.subarray(4,4+nt*6),boxes:v.subarray(4+nt*6,4+nt*6+nb*8)}}
+/* each region image cut to its hex once, at full and quarter size: drawing then needs no clipping, and far zooms use the small one */
+function hexCut(img,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.beginPath();
+ [[0,.5],[.25,0],[.75,0],[1,.5],[.75,1],[.25,1]].forEach(([u,v],i)=>g[i?"lineTo":"moveTo"](u*w,v*h));g.closePath();g.clip();g.imageSmoothingQuality="high";g.drawImage(img,0,0,w,h);return c}
+let dpend=false;function drawSoon(){if(dpend)return;dpend=true;requestAnimationFrame(()=>{dpend=false;draw()})}
 function rsBump(){RSGEN++;terrKey="";envKey="";showSoon()}
 function ensureRegion(id,full){ // image first (for drawing), then heights and objects when asked for
  let R=RS.get(id);if(!R){R={id,img:null,px:null,h:null,obj:null,step:2};RS.set(id,R)}
- if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>{const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0,1024,888);
-  R.img=img;R.px=g.getImageData(0,0,1024,888).data;draw();return R}).catch(()=>{R.pImg=null});
+ if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.img=img;R.cutS=hexCut(img,256,222);drawSoon();return R})).catch(()=>{R.pImg=null});
  if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
   loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
@@ -469,12 +475,18 @@ function buildWorld(){ // flat-top hexes on the game's axial grid: x = column, y
   g.addEventListener("pointerenter",()=>{$("wlabel").textContent=regionName(g.dataset.id)});
   g.addEventListener("focus",()=>{$("wlabel").textContent=regionName(g.dataset.id)})});
  markWorld()}
-function markWorld(){$("wsvg").querySelectorAll(".hx").forEach(g=>g.classList.toggle("cur",g.dataset.id===MP.rg))}
+function markWorld(){const cur=MP.g?hexIdAt(MP.g.x,MP.g.y):MP.rg;$("wsvg").querySelectorAll(".hx").forEach(g=>g.classList.toggle("cur",g.dataset.id===cur))}
 function openWorld(){markWorld();$("wlabel").textContent="Pick a region";$("world").hidden=false;const c=$("wsvg").querySelector(".hx.cur")||$("wsvg").querySelector(".hx");c&&c.focus({preventScroll:true})}
 function closeWorld(){$("world").hidden=true}
-function selectRegion(id){
- if(id!==MP.rg){MP.rg=id;MP.g=null;MP.t=null;MP.imp=[];setTool("");REG=null;BKRG=null;draw();show();loadRegion(id)}
- $("rgName").textContent=regionName(id);closeWorld()}
+function selectRegion(id){ // the map is one continuous world: picking a region just moves the view there
+ closeWorld();if(!REG){MP.rg=id;loadRegion(id);return}
+ ensureRegion(id,true);if(!MW)sizeMap();const o=offOf(id),W=Math.max(200,MW-(document.body.classList.contains("bkopen")?$("bk").offsetWidth:0));
+ view.z=Math.min(W/1024,MH/888)*0.95;const [sx,sy]=[((o.x+HEXW/2)/PX)*view.z,((o.y+HEXH/2)/PX)*view.z];view.x=W/2-sx;view.y=MH/2-sy;
+ if(view3)setView(false);draw()}
+function whereName(p){const id=p?hexIdAt(p.x,p.y):null;return id?regionName(id):"–"}
+function ensureDetail(p){ // 1 m heights for the regions the gun and target stand in
+ const id=p&&hexIdAt(p.x,p.y);if(!id)return;const R=ensureRegion(id,true);
+ if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump()}).catch(()=>{})}
 $("rgBtn").addEventListener("click",()=>{if(mode!=="map")setMode("map");openWorld()});
 $("wmap").addEventListener("click",openWorld);$("wclose").addEventListener("click",closeWorld);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("world").hidden)closeWorld()});
@@ -582,6 +594,7 @@ function calInfo(){
 let BKRG=null;
 function show(){
  save();specs();
+ if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t);$("rgName").textContent=MP.g?(MP.t&&whereName(MP.t)!==whereName(MP.g)?`${whereName(MP.g)} → ${whereName(MP.t)}`:whereName(MP.g)):whereName({x:0,y:0})}
  for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
  setCompass();S=calc();calInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
  const ok=S&&isFinite(S.R)&&S.d>0;
@@ -786,7 +799,7 @@ function fitView(){if(!MW)sizeMap();
   const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=MW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
  else{view.z=Math.min(MW/1024,MH/888);view.x=(MW-1024*view.z)/2;view.y=(MH-888*view.z)/2}
  draw()}
-function zoomAt(f,sx,sy){const nz=Math.max(0.06,Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;draw()}
+function zoomAt(f,sx,sy){const nz=Math.max(0.06,Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;drawSoon()}
 /* town and area names from the game's map markers (towns: names next to a town hall or relic base) */
 let LB={},namesOn=true;try{namesOn=localStorage.getItem("fhNames")!=="0"}catch(e){}
 fetch("labels.json").then(r=>r.json()).then(j=>{LB=j;draw();if(scene&&S)build()}).catch(()=>{});
@@ -808,10 +821,8 @@ function draw(){
  for(const r of REGIONS){const o=offOf(r.id),[x0,y0]=w2s(o.x-HEXW/2,o.y-HEXH/2),ww=1024*view.z,hh=888*view.z;
   if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
   const Rg=r.id===MP.rg?REG:ensureRegion(r.id,false);
-  mx.save();hexPath(o.x,o.y);mx.clip();
-  if(Rg&&Rg.img)mx.drawImage(Rg.img,x0,y0,ww,hh);else{mx.fillStyle="#2a3644";mx.fill()}
-  if(r.id!==MP.rg){mx.fillStyle="#0d152022";mx.fill()}
-  mx.restore();hexPath(o.x,o.y);mx.strokeStyle=r.id===MP.rg?"#ffd34d":"#0d1520";mx.lineWidth=r.id===MP.rg?2:1.5;mx.stroke();
+  if(Rg&&Rg.cutS)mx.drawImage(cutOf(Rg,ww>=400),x0,y0,ww,hh);
+  hexPath(o.x,o.y);if(!(Rg&&Rg.cutS)){mx.fillStyle="#2a3644";mx.fill()}else if(r.id!==MP.rg){mx.fillStyle="#0d152022";mx.fill()}mx.strokeStyle=r.id===MP.rg?"#ffd34d":"#0d1520";mx.lineWidth=r.id===MP.rg?2:1.5;mx.stroke();
   if(r.id!==MP.rg)labels.push([r.name,...w2s(o.x,o.y)])}
  mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
  for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
@@ -894,7 +905,7 @@ mc.addEventListener("pointermove",e=>{
  if(drag){const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;
   if(drag.bk){if(drag.moved){const c=cellAt(s2w(lx,ly));BKMOVE={keys:new Set(drag.bk.keys),di:c.i-drag.bk.c0.i,dj:c.j-drag.bk.c0.j};draw()}}
   else if(drag.ruler){if(drag.moved){MP.ruler.b=s2w(lx,ly);draw()}}
-  else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x=drag.vx+dx;view.y=drag.vy+dy;draw()}}}
+  else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x=drag.vx+dx;view.y=drag.vy+dy;drawSoon()}}}
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
  if(REG){const p=s2w(e.offsetX,e.offsetY);let t=`Height ${hAt(p.x,p.y).toFixed(1)} m`;
   if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
@@ -935,27 +946,29 @@ function makeTex(H,cx,cn,span,img){
   for(const [id,Rg] of RS){if(!Rg.img)continue;const o=offOf(id);if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
    g.save();g.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g.closePath();g.clip();
    g.drawImage(Rg.img,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g.restore()}}
- const id=g.getImageData(0,0,N,N),p=id.data,M=N+2,hs=new Float32Array(M*M),st=span/N;
+ const id=g.getImageData(0,0,N,N),p=id.data,Q=N>1024?2:1,GN=N/Q,M=GN+2,hs=new Float32Array(M*M),st=span/GN; // shading at half the texture resolution: a quarter of the height lookups
  for(let j=0;j<M;j++)for(let i=0;i<M;i++)hs[j*M+i]=H(cx-span/2+(i-0.5)*st,cn+span/2-(j-0.5)*st);
  let lo=1e9,hi=-1e9;for(const v of hs){lo=Math.min(lo,v);hi=Math.max(hi,v)}
- const L=[-0.55,0.55,0.63],lz=Math.hypot(...L);
- for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+ const L=[-0.55,0.55,0.63],lz=Math.hypot(...L),F=new Float32Array(GN*GN);
+ for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){
   const k=(j+1)*M+(i+1),h=hs[k],dx=(hs[k+1]-hs[k-1])/(2*st),dy=(hs[k-M]-hs[k+M])/(2*st);
   const nl=Math.hypot(dx,dy,1),sh=Math.max(0,(-dx*L[0]-dy*L[1]+L[2])/(nl*lz));
   let f=0.42+0.78*sh;
   const b2=Math.floor(h/2),b10=Math.floor(h/10);
   if(b10!==Math.floor(hs[k+1]/10)||b10!==Math.floor(hs[k+M]/10))f*=0.55;
   else if(b2!==Math.floor(hs[k+1]/2)||b2!==Math.floor(hs[k+M]/2))f*=0.8;
-  const o=(j*N+i)*4;
-  if(!img){const t=(h-lo)/Math.max(1,hi-lo);p[o]=112+90*t;p[o+1]=125+70*t;p[o+2]=70+70*t}
-  p[o]=Math.min(255,p[o]*f);p[o+1]=Math.min(255,p[o+1]*f);p[o+2]=Math.min(255,p[o+2]*f);p[o+3]=255}
+  F[j*GN+i]=f}
+ for(let j=0;j<N;j++){const jr=((j/Q)|0)*GN;for(let i=0;i<N;i++){
+  const gi=jr+((i/Q)|0),f=F[gi],o=(j*N+i)*4;
+  if(!img){const t=(hs[(((j/Q)|0)+1)*M+((i/Q)|0)+1]-lo)/Math.max(1,hi-lo);p[o]=112+90*t;p[o+1]=125+70*t;p[o+2]=70+70*t}
+  p[o]=Math.min(255,p[o]*f);p[o+1]=Math.min(255,p[o+1]*f);p[o+2]=Math.min(255,p[o+2]*f);p[o+3]=255}}
  g.putImageData(id,0,0);
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
 }
 function buildTerrain(H,cx,cn,span,ex,img){
  if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
  terr=new THREE.Group();
- const seg=Math.min(560,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
+ const seg=Math.min(420,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
  let lo=1e9;
  for(let i=0;i<pa.count;i++){const h=H(pa.getX(i)+cx,pa.getY(i)+cn);pa.setZ(i,h*ex);lo=Math.min(lo,h)}
  geo.computeVertexNormals();
@@ -1040,7 +1053,7 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex){
 const TM={},TL={},keep=o=>{o.userData.keep=true;return o};
 const topMat=c=>TM[c]||(TM[c]=keep(new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true})));
 const topLine=c=>TL[c]||(TL[c]=keep(new THREE.LineBasicMaterial({color:c,opacity:.95,depthTest:false,transparent:true})));
-let REACH=null; // translucent fill for the reachable ground, painted over the terrain
+let REACH=null,terrT=0; // translucent fill for the reachable ground, painted over the terrain
 const reachMat=()=>REACH||(REACH=keep(new THREE.MeshBasicMaterial({color:0x2b6cd1,transparent:true,opacity:.14,depthTest:false,depthWrite:false,side:THREE.DoubleSide})));
 let UCYL=null,USPH=null; // unit marker geometries, created once THREE is available
 const MAT={};const mat=c=>{if(!MAT[c]){MAT[c]=new THREE.MeshLambertMaterial({color:c});MAT[c].userData.keep=true}return MAT[c]};
@@ -1104,8 +1117,12 @@ function build(){
  let tcx=cx,tcn=cn,tspan=span;
  if(isMap){const reach=Math.max(S.w.mx*1.25+60,Math.hypot(T.e-G.e,T.n-G.n)+80);
   tspan=Math.min(2400,Math.ceil(reach*2/100)*100);tcx=Math.round(G.e/50)*50;tcn=Math.round(G.n/50)*50}
- const key=[mode,isMap?(REG&&REG.id+REG.step+!!REG.obj+RSGEN):pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|");
- if(key!==terrKey&&!(isDragging&&terr)){buildTerrain(H,tcx,tcn,tspan,ex,isMap&&REG?REG.img:null);terrKey=key}
+ const key=[mode,isMap?(REG&&REG.id+REG.step+!!REG.obj+"|RS"+RSGEN+"|"):pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|");
+ if(key!==terrKey&&!(isDragging&&terr)){
+  const onlyLoads=terr&&key.replace(/|RSd+|/,"|")===terrKey.replace(/|RSd+|/,"|"); // neighbours finished loading: rebuild once, a moment later
+  clearTimeout(terrT);if(onlyLoads)terrT=setTimeout(()=>{terrKey="";if(S)build()},900);
+  else if(!terr)buildTerrain(H,tcx,tcn,tspan,ex,isMap&&REG?REG.img:null),terrKey=key;
+  else{terrKey=key;terrT=setTimeout(()=>buildTerrain(H,tcx,tcn,tspan,ex,isMap&&REG?REG.img:null),30)}} // numbers and 2D update first, the new terrain a frame later
  const v=(e,h,n)=>new THREE.Vector3(e,h*ex,-n),sc=Math.max(1,span/260);
  if(!isMap){const sp=new THREE.Mesh(new THREE.ConeGeometry(2.5*sc,7*sc,12),new THREE.MeshLambertMaterial({color:"#2b4c7e"}));
   sp.position.copy(v(0,hS,0)).y+=3.5*sc;grp.add(sp);tags.push({el:tag("Spotter"),p:v(0,hS,0).setY(hS*ex+8*sc)})}
@@ -1223,8 +1240,11 @@ function stepFx(now){
    if(a>=1.4){p.state=3;for(const o of [p.flash,p.smoke,p.trail]){fxG.remove(o);o.geometry.dispose();o.material.dispose()}}}}
  fx=fx.filter(p=>p.state<3);
 }
+let last3=0;
 function loop(t){
  requestAnimationFrame(loop);
+ if(fig.classList.contains("mini")&&!fx.length&&t-last3<250)return; // the small preview only needs a few frames a second
+ last3=t;
  stepFx(performance.now());ctl.update();ren.clear();ren.render(scene,cam);ren.clearDepth();ren.render(ovl,cam);
  const w=fig.clientWidth,h=fig.clientHeight,q=new THREE.Vector3();
  for(const tg of tags){q.copy(tg.p).project(cam);const vis=q.z<1&&Math.abs(q.x)<1.1&&Math.abs(q.y)<1.1;
