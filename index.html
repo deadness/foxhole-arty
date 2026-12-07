@@ -147,8 +147,8 @@ body.bkopen .out{--rp:min(470px,100vw)}
 .fig.mini::after{content:"M · swap";position:absolute;left:6px;top:4px;font:600 12px Barlow,sans-serif;color:#fff;background:#101a26c0;padding:1px 6px;border-radius:4px;pointer-events:none}
 .out>.fig:not(.mini) .tools{right:calc(var(--rp) + 10px)}
 body.bkopen .hintmap{display:none}
-.out>.res{position:absolute;top:10px;right:calc(var(--rp) + 10px);z-index:7;width:min(460px,calc(100% - var(--rp) - 250px));min-width:250px;padding:8px 14px;gap:0 18px;border:0;background:#101a26e6;color:#eef3f9;backdrop-filter:none}
-.out>.res .lab{color:#9fb0c2}.out>.res .big{font-size:46px}
+.out>.res{position:absolute;top:10px;right:calc(var(--rp) + 10px);z-index:7;display:flex;flex-wrap:wrap;align-items:flex-end;width:min(540px,calc(100% - var(--rp) - 250px));min-width:250px;padding:8px 14px;gap:0 18px;border:0;background:#101a26e6;color:#eef3f9;backdrop-filter:none}
+.out>.res .lab{color:#9fb0c2}.out>.res .big{font-size:clamp(26px,3.1vw,42px)}.out>.res>button{margin-left:auto}.out>.res .sub{flex-basis:100%}
 .out>.res .sub{font-size:13px;color:#c9d4e0}#oSub{min-height:calc(2 * 1.55em)}#oSt{min-height:1.55em}
 .out>.res button{color:#eef3f9;border-color:#eef3f9;min-height:36px}.out>.res button:hover{background:#eef3f9;color:#101a26}
 .viewbar{position:absolute;top:10px;left:10px;z-index:7;display:flex;gap:6px}
@@ -256,6 +256,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="res">
 <div><div class="lab">Azimuth</div><div class="big" id="oAz">–</div></div>
 <div><div class="lab">Distance</div><div class="big" id="oR">–</div></div>
+<div><div class="lab" id="oDl">Dispersion</div><div class="big" id="oD">–</div></div>
 <button type="button" id="cp">Copy</button>
 <div class="sub" id="oSub"></div>
 <div class="sub" id="oSt"></div>
@@ -310,7 +311,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <section class="band how" id="help" hidden>
 <button type="button" class="mini hx" id="helpX">Close</button>
 <h2>Shortcuts</h2>
-<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>W</kbd> world map</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
+<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>W</kbd> world map</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
 <p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
 <h2>How the solution is worked out</h2>
 <div class="cols">
@@ -595,6 +596,7 @@ function show(){
  const ok=S&&isFinite(S.R)&&S.d>0;
  $("oAz").innerHTML=S&&S.d>0?S.az.toFixed(1)+"<small>°</small>":"–";
  $("oR").innerHTML=ok?Math.round(S.R)+"<small>m</small>":"–";
+ $("oDl").textContent=S&&S.w.c==="Intelligence"?"Listening":"Dispersion";$("oD").innerHTML=S&&S.disp>0?(S.w.c==="Intelligence"?"":"±")+Math.round(S.disp)+"<small>m</small>":"–";
  if(!S){$("oSub").textContent=!REG?"":!MP.g?"Click the map where your gun is.":"Now click the target.";$("oSt").textContent="";draw();if(scene)build();return}
  const sg=v=>{const r=Math.round(v*10)/10;return (r>0?"+":r<0?"−":"±")+Math.abs(r).toFixed(Math.abs(r)<10?1:0)};
  let sub=`Flat distance <b>${S.d.toFixed(1)} m</b> · `;
@@ -646,32 +648,42 @@ const BKA={he_mortar:{n:"Mortar shell (HE)",D:300,R:5,Ri:2.5,f:1,t:"HE",sh:1},fl
 const BKCAL={"Mortar":["he_mortar","fl_mortar","sh_mortar"],"120mm":["a120"],"150mm":["a150"],"300mm":["a300"],"3C HE rocket":["r3c"],"4C fire rocket":["r4c"]};
 const BKMIT={HE:[.25,.35,.75,.97],IHE:[.25,.35,.75,.95],SH:[1,1,1,1]},BKFR=[.2,.4,.95,.95],BKCOL=["#8a6a46","#6f6658","#a9a59b"],CELL=5;
 let BKALL={};try{BKALL=JSON.parse(localStorage.getItem("fhBunk")||"{}")||{}}catch(e){}
-let bkKind="bunker",bkTier=2,bkAmmoSel={},BKST=new Map(),BKNETS=[];try{const o=JSON.parse(localStorage.getItem("fhBunkUI")||"{}");bkKind=o.k||bkKind;bkTier=o.t??bkTier;bkAmmoSel=o.a||{}}catch(e){}
-const bkSave=()=>{try{localStorage.setItem("fhBunk",JSON.stringify(BKALL));localStorage.setItem("fhBunkUI",JSON.stringify({k:bkKind,t:bkTier,a:bkAmmoSel}))}catch(e){}};
-const bkCells=()=>BKALL[MP.rg]||(BKALL[MP.rg]={});
+let bkKind="bunker",bkTier=2,bkAng=0,bkAmmoSel={},BKST=new Map(),BKNETS=[];try{const o=JSON.parse(localStorage.getItem("fhBunkUI")||"{}");bkKind=o.k||bkKind;bkTier=o.t??bkTier;bkAng=+o.r||0;bkAmmoSel=o.a||{}}catch(e){}
+const bkSave=()=>{try{localStorage.setItem("fhBunk",JSON.stringify(BKALL));localStorage.setItem("fhBunkUI",JSON.stringify({k:bkKind,t:bkTier,r:bkAng,a:bkAmmoSel}))}catch(e){}};
+/* each bunker is a group with its own 5 m grid, position and angle; pieces snap to their group's grid */
+function bkData(){let d=BKALL[MP.rg];if(!d||!Array.isArray(d.groups)){const old=d&&typeof d==="object"?d:{};d=BKALL[MP.rg]={v:2,groups:[]};
+ if(Object.keys(old).length)d.groups.push({id:"g"+Date.now().toString(36),ox:0,oy:0,ang:0,cells:old})}return d}
+const bkGroups=()=>bkData().groups,gById=id=>bkGroups().find(g=>g.id===id);
+const trig=g=>[Math.cos(g.ang*rad),Math.sin(g.ang*rad)];
+const toW=(g,u,v)=>{const [c,s]=trig(g);return {x:g.ox+u*c-v*s,y:g.oy+u*s+v*c}};
+const toL=(g,x,y)=>{const [c,s]=trig(g),dx=x-g.ox,dy=y-g.oy;return {u:dx*c+dy*s,v:-dx*s+dy*c}};
+const corners=(g,i,j,pad=0)=>[[i*CELL-pad,j*CELL-pad],[(i+1)*CELL+pad,j*CELL-pad],[(i+1)*CELL+pad,(j+1)*CELL+pad],[i*CELL-pad,(j+1)*CELL+pad]].map(([u,v])=>toW(g,u,v));
+const kp=key=>{const [gid,ij]=key.split("|"),[i,j]=ij.split(",").map(Number);return {g:gById(gid),i,j,ij}};
+function bkHit(p){for(const g of bkGroups()){const L=toL(g,p.x,p.y),i=Math.floor(L.u/CELL),j=Math.floor(L.v/CELL);if(g.cells[i+","+j])return {g,i,j,ij:i+","+j,key:g.id+"|"+i+","+j}}return null}
 const armIx=c=>c.k==="trench"?3:c.t;
 function bkAmmo(){const w=wpn(),l=BKCAL[w.c]||["a120"],s=bkAmmoSel[w.c];return BKA[l.includes(s)?s:l[0]]}
 function bkNetsBuild(){ // group pieces into networks (trenches stand alone) and work out their health
- const C=bkCells(),seen=new Set(),nets=[];
+ const nets=[];for(const g of bkGroups()){const C=g.cells,seen=new Set();
  for(const key in C){if(seen.has(key))continue;const [i0,j0]=key.split(",").map(Number),cells=[],st=[key];seen.add(key);
   const tr=C[key][0]==="trench";
-  while(st.length){const k=st.pop(),[i,j]=k.split(",").map(Number);cells.push({i,j,k:C[k][0],t:C[k][1]});if(tr)break;
+  while(st.length){const k=st.pop(),[i,j]=k.split(",").map(Number);cells.push({g,i,j,k:C[k][0],t:C[k][1]});if(tr)break;
    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nk=(i+a)+","+(j+b);if(!seen.has(nk)&&C[nk]&&C[nk][0]!=="trench"){seen.add(nk);st.push(nk)}}}
   const has=new Set(cells.map(c=>c.i+","+c.j)),gar=c=>!!BKD[c.k][4],byKey=Object.fromEntries(cells.map(c=>[c.i+","+c.j,c]));
   let shared=0,inner=0;for(const c of cells)for(const [a,b] of [[1,0],[0,1]]){const o=byKey[(c.i+a)+","+(c.j+b)];if(o){shared++;if(!(gar(c)&&gar(o)))inner++}}
   const n=cells.length,prod=cells.reduce((p,c)=>p*BKD[c.k][3],1),B=4*n-shared,bonus=n>1?Math.min(0.15*inner/B,prod):0,si=n>1?Math.min(1,prod+bonus):1;
   const sum=cells.reduce((s,c)=>s+BKD[c.k][2][c.t],0),max=n>1?si*sum:sum,nsh=cells.filter(c=>c.k==="shelter").length;
-  const fr=cells.reduce((s,c)=>s+BKFR[armIx(c)],0)/n,id=cells.map(c=>c.i+","+c.j).sort().join(";");
+  const fr=cells.reduce((s,c)=>s+BKFR[armIx(c)],0)/n,id=g.id+":"+cells.map(c=>c.i+","+c.j).sort().join(";");
   const ci=cells.reduce((s,c)=>s+c.i,0)/n,cj=cells.reduce((s,c)=>s+c.j,0)/n;
-  nets.push({id,cells,n,si,prod,bonus,sum,max,breach:(1-si)*max,trench:tr,canBreach:!tr&&cells.some(c=>c.k!=="base"&&c.k!=="lsf"&&!BKD[c.k][7]),large:cells.some(c=>BKD[c.k][7]),
+  const W=toW(g,(ci+0.5)*CELL,(cj+0.5)*CELL);
+  nets.push({id,g,cells,n,si,prod,bonus,sum,max,breach:(1-si)*max,trench:tr,canBreach:!tr&&cells.some(c=>c.k!=="base"&&c.k!=="lsf"&&!BKD[c.k][7]),large:cells.some(c=>BKD[c.k][7]),
    shelter:Array.from({length:nsh},(_,k)=>0.15*Math.pow(0.5,k)).reduce((a,b)=>a+b,0),fr,sustain:fr<0.95,
-   x:(ci+0.5)*CELL,y:(cj+0.5)*CELL,tier:Math.max(...cells.map(c=>c.t))})}
+   x:W.x,y:W.y,tier:Math.max(...cells.map(c=>c.t))})}}
  const old=BKST;BKST=new Map();for(const n of nets)BKST.set(n.id,old.get(n.id)||{hp:n.max,meter:0});
  for(const n of nets){const s=BKST.get(n.id);if(s.hp>n.max)s.hp=n.max}
  BKNETS=nets;return nets}
 function bkDamage(net,x,y,a){ // one shell bursting at (x,y): damage to the network (applied once, at its closest piece) and burning it adds
- let best=0,near=Infinity;
- for(const c of net.cells){const x0=c.i*CELL,y0=c.j*CELL,dx=Math.max(x0-x,0,x-x0-CELL),dy=Math.max(y0-y,0,y-y0-CELL),d=Math.hypot(dx,dy);near=Math.min(near,d);
+ let best=0,near=Infinity;const L=toL(net.g,x,y); // in the bunker's own frame, so its angle doesn't matter
+ for(const c of net.cells){const x0=c.i*CELL,y0=c.j*CELL,dx=Math.max(x0-L.u,0,L.u-x0-CELL),dy=Math.max(y0-L.v,0,L.v-y0-CELL),d=Math.hypot(dx,dy);near=Math.min(near,d);
   if(d>=a.R)continue;const s=d<=a.Ri?1:Math.pow(Math.max(0,1-(d-a.Ri)/(a.R-a.Ri)),a.f);
   const v=a.D*s*(1-BKMIT[a.t][armIx(c)])*(a.sh?1-net.shelter:1);if(v>best)best=v}
  return {dmg:best,burn:a.b&&near<a.R?a.b:0}}
@@ -680,34 +692,46 @@ function bkExpect(net,a,cx,cy,disp){ // average over the dispersion disk (even s
  for(let k=0;k<N;k++){const r=disp*Math.sqrt((k+0.5)/N),t=k*2.399963,{dmg}=bkDamage(net,cx+Math.cos(t)*r,cy+Math.sin(t)*r,a);sum+=dmg;if(dmg>0)hit++}
  return {mean:sum/N,p:hit/N}}
 let BKSEL=null,BKMOVE=null;
-const cellAt=p=>({i:Math.floor(p.x/CELL),j:Math.floor(p.y/CELL)});
-function bkPlace(p){const C=bkCells(),{i,j}=cellAt(p),k=i+","+j; // click: empty cell gets the chosen piece, a piece gets selected
- if(C[k]){BKSEL=BKSEL===k?null:k;bkPanel();draw();bk3D();return}
- C[k]=[bkKind,BKD[bkKind][5]??bkTier];BKSEL=k;bkChanged()}
-const netOf=k=>BKNETS.find(n=>n.cells.some(c=>c.i+","+c.j===k));
-function bkRelocate(keys,f){ // move/rotate a set of pieces; keeps the network's damage; refuses if it would land on other pieces
- const C=bkCells(),moving=new Set(keys),out=keys.map(k=>{const [i,j]=k.split(",").map(Number),q=f(i,j);return [k,q[0]+","+q[1]]});
+function bkPlace(p){ // click: a piece gets selected; an empty spot next to a bunker extends it on its grid; elsewhere starts a new bunker at the current angle
+ const h=bkHit(p);if(h){BKSEL=BKSEL===h.key?null:h.key;bkPanel();draw();bk3D();return}
+ const val=[bkKind,BKD[bkKind][5]??bkTier];
+ for(const g of bkGroups()){const L=toL(g,p.x,p.y),i=Math.floor(L.u/CELL),j=Math.floor(L.v/CELL);
+  let near=false;for(let a=-1;a<=1&&!near;a++)for(let b=-1;b<=1;b++)if(g.cells[(i+a)+","+(j+b)]){near=true;break}
+  if(near){g.cells[i+","+j]=val;BKSEL=g.id+"|"+i+","+j;bkChanged();return}}
+ const c=Math.cos(bkAng*rad),sn=Math.sin(bkAng*rad),g={id:"g"+Date.now().toString(36)+Math.floor(Math.random()*1e3),ox:p.x-(2.5*c-2.5*sn),oy:p.y-(2.5*sn+2.5*c),ang:bkAng,cells:{"0,0":val}};
+ bkGroups().push(g);BKSEL=g.id+"|0,0";bkChanged()}
+const netOf=key=>{if(!key)return null;const q=kp(key);return BKNETS.find(n=>n.g===q.g&&n.cells.some(c=>c.i===q.i&&c.j===q.j))};
+function bkRelocate(g,ijs,f){ // move pieces within their bunker's grid; keeps the network's damage; refuses if it would land on other pieces
+ const C=g.cells,moving=new Set(ijs),out=ijs.map(k=>{const [i,j]=k.split(",").map(Number),q=f(i,j);return [k,q[0]+","+q[1]]});
  for(const [,nk] of out)if(C[nk]&&!moving.has(nk)){$("hintMap").textContent="Blocked: another piece is in the way";return false}
- const net=netOf(keys[0]),st=net&&BKST.get(net.id),vals=out.map(([k])=>C[k]);
+ const net=netOf(g.id+"|"+ijs[0]),st=net&&BKST.get(net.id),vals=out.map(([k])=>C[k]);
  for(const [k] of out)delete C[k];out.forEach(([,nk],ix)=>C[nk]=vals[ix]);
- if(BKSEL){const hit=out.find(([k])=>k===BKSEL);if(hit)BKSEL=hit[1]}
- bkSave();bkNetsBuild();const nn=netOf(out[0][1]);if(st&&nn)BKST.set(nn.id,{hp:Math.min(st.hp,nn.max),meter:st.meter});
+ if(BKSEL){const q=kp(BKSEL);if(q.g===g){const hit=out.find(([k])=>k===q.ij);if(hit)BKSEL=g.id+"|"+hit[1]}}
+ bkSave();bkNetsBuild();const nn=netOf(g.id+"|"+out[0][1]);if(st&&nn)BKST.set(nn.id,{hp:Math.min(st.hp,nn.max),meter:st.meter});
  bkPanel();draw();bk3D();return true}
-function bkDelete(keys){const C=bkCells();for(const k of keys)delete C[k];if(keys.includes(BKSEL))BKSEL=null;bkChanged()}
-function bkRotate(){const n=BKSEL&&netOf(BKSEL);if(!n)return;const ci=Math.round(n.cells.reduce((s,c)=>s+c.i,0)/n.n),cj=Math.round(n.cells.reduce((s,c)=>s+c.j,0)/n.n);
- bkRelocate(n.cells.map(c=>c.i+","+c.j),(i,j)=>[ci-(j-cj),cj+(i-ci)])}
-function bkSelPanel(){const el=$("bkSel");if(!el)return;const C=bkCells();
- if(!BKSEL||!C[BKSEL]){BKSEL=null;el.innerHTML=`<p class="hint">Click an empty spot to place the chosen piece. Click a piece to select it. Drag a piece to move its whole network; Shift-drag moves a single piece. Right-click deletes a piece.</p>`;return}
- const [k,t]=C[BKSEL],n=netOf(BKSEL),ix=BKNETS.indexOf(n);
+function bkDelete(keys){for(const key of keys){const q=kp(key);if(q.g)delete q.g.cells[q.ij]}
+ const d=bkData();d.groups=d.groups.filter(g=>Object.keys(g.cells).length);if(keys.includes(BKSEL))BKSEL=null;bkChanged()}
+function bkRotate(){const n=netOf(BKSEL);if(!n)return;const ci=Math.round(n.cells.reduce((s,c)=>s+c.i,0)/n.n),cj=Math.round(n.cells.reduce((s,c)=>s+c.j,0)/n.n);
+ bkRelocate(n.g,n.cells.map(c=>c.i+","+c.j),(i,j)=>[ci-(j-cj),cj+(i-ci)])}
+function bkTurn(deg,abs){ // turn the selected bunker about its middle, to any angle
+ const q=BKSEL&&kp(BKSEL);if(!q||!q.g)return;const g=q.g,ks=Object.keys(g.cells).map(k=>k.split(",").map(Number));
+ const cu=ks.reduce((s,[i])=>s+(i+0.5)*CELL,0)/ks.length,cv=ks.reduce((s,[,j])=>s+(j+0.5)*CELL,0)/ks.length,W=toW(g,cu,cv);
+ g.ang=(((abs?deg:g.ang+deg)%360)+360)%360;g.ang=Math.round(g.ang*10)/10;const [c,sn]=trig(g);g.ox=W.x-(cu*c-cv*sn);g.oy=W.y-(cu*sn+cv*c);bkAng=g.ang;bkChanged()}
+function bkSelPanel(){const el=$("bkSel");if(!el)return;const q=BKSEL&&kp(BKSEL);
+ if(!q||!q.g||!q.g.cells[q.ij]){BKSEL=null;el.innerHTML=`<p class="hint">Click an empty spot to start a bunker, or next to one to extend it. Click a piece to select it. Drag a piece to move its whole bunker; Shift-drag moves one piece on its grid. <kbd>[</kbd> <kbd>]</kbd> turn the selected bunker 15° (Shift: 1°). Right-click deletes a piece.</p>`;return}
+ const g=q.g,C=g.cells,[k,t]=C[q.ij],n=netOf(BKSEL),ix=BKNETS.indexOf(n);
  el.innerHTML=`<div class="bksel"><div><b>Selected:</b> ${esc(BKD[k][0])} T${t+1} · network ${ix+1} (${n.n} piece${n.n>1?"s":""})</div>
-  <div class="row3"><button type="button" class="mini" data-a="rep">Make it ${esc(BKD[bkKind][0])} T${(BKD[bkKind][5]??bkTier)+1}</button><button type="button" class="mini" data-a="rot">Rotate network 90°</button></div>
+  <div class="row3"><span>Angle</span><button type="button" class="mini" data-a="r-15">−15°</button><button type="button" class="mini" data-a="r-1">−1°</button><input type="number" id="bkAngIn" value="${g.ang}" step="1" style="width:78px;min-height:34px" aria-label="Bunker angle in degrees"><button type="button" class="mini" data-a="r1">+1°</button><button type="button" class="mini" data-a="r15">+15°</button></div>
+  <div class="row3"><button type="button" class="mini" data-a="rep">Make it ${esc(BKD[bkKind][0])} T${(BKD[bkKind][5]??bkTier)+1}</button><button type="button" class="mini" data-a="rot">Turn network 90° on its grid</button></div>
   <div class="row3"><span>Network tier</span><button type="button" class="mini" data-a="t0">T1</button><button type="button" class="mini" data-a="t1">T2</button><button type="button" class="mini" data-a="t2">T3</button></div>
   <div class="row3"><button type="button" class="mini" data-a="del">Delete piece<kbd>Del</kbd></button><button type="button" class="mini" data-a="deln">Delete network</button><button type="button" class="mini" data-a="none">Deselect<kbd>Esc</kbd></button></div></div>`;
- el.querySelectorAll("[data-a]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.a,keys=n.cells.map(c=>c.i+","+c.j);
-  if(a==="rep"){C[BKSEL]=[bkKind,BKD[bkKind][5]??bkTier];bkChanged()}
+ $("bkAngIn").addEventListener("change",e=>{const v=parseFloat(e.target.value);if(isFinite(v))bkTurn(v,true)});
+ el.querySelectorAll("[data-a]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.a,ijs=n.cells.map(c=>c.i+","+c.j);
+  if(a[0]==="r"&&a!=="rep"&&a!=="rot")bkTurn(+a.slice(1));
+  else if(a==="rep"){C[q.ij]=[bkKind,BKD[bkKind][5]??bkTier];bkChanged()}
   else if(a==="rot")bkRotate();
-  else if(a[0]==="t"){const tt=+a[1];for(const q of keys)if(BKD[C[q][0]][5]==null)C[q][1]=tt;bkChanged()}
-  else if(a==="del")bkDelete([BKSEL]);else if(a==="deln")bkDelete(keys);else{BKSEL=null;bkPanel();draw();bk3D()}}))}
+  else if(a[0]==="t"){const tt=+a[1];for(const ij of ijs)if(BKD[C[ij][0]][5]==null)C[ij][1]=tt;bkChanged()}
+  else if(a==="del")bkDelete([BKSEL]);else if(a==="deln")bkDelete(ijs.map(ij=>g.id+"|"+ij));else{BKSEL=null;bkPanel();draw();bk3D()}}))}
 function bkChanged(){bkSave();bkNetsBuild();bkPanel();draw();bk3D()}
 function bkImpact(x,y){ // a shell from the Fire animation landed: apply it to every network
  if(!BKNETS.length)return;const a=bkAmmo();let any=false;
@@ -754,17 +778,22 @@ function bkPanel(){
  else if(S.R>w.mx||S.R<w.mn)h=`<p class="warn bkwarn">Target is ${S.R>w.mx?"beyond maximum":"inside minimum"} range: numbers assume you could fire anyway (dispersion ±${S.disp.toFixed(0)} m).</p>`+h;
  el.innerHTML=h;
  el.querySelectorAll("[data-aim]").forEach(b=>b.addEventListener("click",()=>{const n=nets[+b.dataset.aim];MP.t={x:n.x,y:n.y};show()}))}
-function bkDraw(pz){ // 2D: pieces as squares, health bar per network
- const C=bkCells(),sz=CELL*pz;
- for(const key in C){let [i,j]=key.split(",").map(Number);const [k,t]=C[key];if(BKMOVE&&BKMOVE.keys.has(key)){i+=BKMOVE.di;j+=BKMOVE.dj;mx.globalAlpha=0.7}
-  const [x,y]=w2s(i*CELL,j*CELL),s=Math.max(3,sz);
-  mx.fillStyle=k==="trench"?"#5d5040":BKCOL[t];mx.fillRect(x,y,s,s);mx.strokeStyle=BKD[k][7]?"#7a3fd0":BKD[k][4]?"#b8291a":"#101a26";mx.lineWidth=BKD[k][4]||BKD[k][7]?2:1;mx.strokeRect(x+0.5,y+0.5,s-1,s-1);
-  if(key===BKSEL){mx.strokeStyle="#ffd34d";mx.lineWidth=3;mx.strokeRect(x-2,y-2,s+4,s+4)}
-  if(s>=14&&BKD[k][1]){mx.fillStyle="#fff";mx.font=`700 ${Math.min(14,s*0.55)/(BKD[k][1].length>1?1.5:1)}px "Barlow Condensed",sans-serif`;mx.textAlign="center";mx.fillText(BKD[k][1],x+s/2,y+s/2+s*0.18);mx.textAlign="left"}mx.globalAlpha=1}
- for(const n of BKNETS){const s=BKST.get(n.id),minj=Math.min(...n.cells.map(c=>c.j)),mini=Math.min(...n.cells.map(c=>c.i)),maxi=Math.max(...n.cells.map(c=>c.i));
-  const [x0,y0]=w2s(mini*CELL,minj*CELL),[x1]=w2s((maxi+1)*CELL,0),bw=Math.max(26,x1-x0),pct=Math.max(0,s.hp/n.max);
-  if(s.hp<=0){for(const c of n.cells){const [x,y]=w2s(c.i*CELL,c.j*CELL),q=Math.max(3,sz);mx.fillStyle="#101a26b0";mx.fillRect(x,y,q,q)}}
-  if(s.meter>0.05&&s.hp>0){mx.fillStyle="#ff7a1a66";for(const c of n.cells){const [x,y]=w2s(c.i*CELL,c.j*CELL),q=Math.max(3,sz);mx.fillRect(x,y,q,q)}}
+function bkDraw(pz){ // 2D: pieces as (possibly turned) squares on their bunker's grid, health bar per network
+ const poly=P=>{mx.beginPath();P.forEach(([x,y],i)=>mx[i?"lineTo":"moveTo"](x,y));mx.closePath()};
+ const scr=(g,i,j,pad,dx,dy)=>corners(g,i,j,pad).map(q=>w2s(q.x+dx,q.y+dy));
+ for(const g of bkGroups()){const mvG=BKMOVE&&BKMOVE.g===g;
+  for(const key in g.cells){let [i,j]=key.split(",").map(Number),dx=0,dy=0;const [k,t]=g.cells[key];
+   if(mvG){if(BKMOVE.ij){if(BKMOVE.ij===key){i+=BKMOVE.di;j+=BKMOVE.dj;mx.globalAlpha=0.7}}else{dx=BKMOVE.dx;dy=BKMOVE.dy;mx.globalAlpha=0.7}}
+   const P=scr(g,i,j,0,dx,dy),sz=Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1]);
+   if(sz<3){const cx=(P[0][0]+P[2][0])/2,cy=(P[0][1]+P[2][1])/2;mx.fillStyle=k==="trench"?"#5d5040":BKCOL[t];mx.fillRect(cx-1.5,cy-1.5,3,3);mx.globalAlpha=1;continue}
+   poly(P);mx.fillStyle=k==="trench"?"#5d5040":BKCOL[t];mx.fill();mx.strokeStyle=BKD[k][7]?"#7a3fd0":BKD[k][4]?"#b8291a":"#101a26";mx.lineWidth=BKD[k][4]||BKD[k][7]?2:1;mx.stroke();
+   if(g.id+"|"+key===BKSEL){poly(scr(g,i,j,0.5,dx,dy));mx.strokeStyle="#ffd34d";mx.lineWidth=3;mx.stroke()}
+   if(sz>=14&&BKD[k][1]){const cx=(P[0][0]+P[2][0])/2,cy=(P[0][1]+P[2][1])/2;mx.fillStyle="#fff";mx.font=`700 ${Math.min(14,sz*0.55)/(BKD[k][1].length>1?1.5:1)}px "Barlow Condensed",sans-serif`;mx.textAlign="center";mx.fillText(BKD[k][1],cx,cy+sz*0.18);mx.textAlign="left"}
+   mx.globalAlpha=1}}
+ for(const n of BKNETS){const s=BKST.get(n.id),pts=n.cells.flatMap(c=>scr(n.g,c.i,c.j,0,0,0));
+  const x0=Math.min(...pts.map(q=>q[0])),x1=Math.max(...pts.map(q=>q[0])),y0=Math.min(...pts.map(q=>q[1])),bw=Math.max(26,x1-x0),pct=Math.max(0,s.hp/n.max);
+  if(s.hp<=0){mx.fillStyle="#101a26b0";for(const c of n.cells){poly(scr(n.g,c.i,c.j,0,0,0));mx.fill()}}
+  if(s.meter>0.05&&s.hp>0){mx.fillStyle="#ff7a1a66";for(const c of n.cells){poly(scr(n.g,c.i,c.j,0,0,0));mx.fill()}}
   mx.fillStyle="#101a26d9";mx.fillRect(x0,y0-9,bw,6);mx.fillStyle=pct>0.5?"#2f9e57":pct>0.25?"#e0b000":"#d0453a";mx.fillRect(x0+1,y0-8,(bw-2)*pct,4)}}
 let bkG=null;
 function bk3D(){ // 3D: pieces as boxes on the ground (true size), darker when damaged, flames when burning
@@ -772,11 +801,11 @@ function bk3D(){ // 3D: pieces as boxes on the ground (true size), darker when d
  bkG=new THREE.Group();scene.add(bkG);if(mode!=="map"||!REG)return;
  const ex=+$("ex").value,box=new THREE.BoxGeometry(CELL,1,CELL).translate(0,0.5,0);
  for(const n of BKNETS){const s=BKST.get(n.id),dead=s.hp<=0,burning=s.meter>0.05&&!dead;
-  for(const c of n.cells){const x=(c.i+0.5)*CELL,y=(c.j+0.5)*CELL,g=hAt(x,y)*ex,tr=c.k==="trench",ht=dead?0.5:tr?0.6:BKD[c.k][6]||(BKD[c.k][4]?2.6:2);
+  for(const c of n.cells){const Wc=toW(n.g,(c.i+0.5)*CELL,(c.j+0.5)*CELL),x=Wc.x,y=Wc.y,ry=-n.g.ang*rad,g=hAt(x,y)*ex,tr=c.k==="trench",ht=dead?0.5:tr?0.6:BKD[c.k][6]||(BKD[c.k][4]?2.6:2);
    const col=new THREE.Color(tr?"#5d5040":BKCOL[c.t]).lerp(new THREE.Color("#1b1b1b"),dead?0.7:(1-s.hp/n.max)*0.5);
-   const m=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,g-0.4,y);m.scale.y=ht+0.4;bkG.add(m);
-   {const x0=c.i*CELL,y0=c.j*CELL,yy=g+ht+0.1,L=new THREE.Line(new THREE.BufferGeometry().setFromPoints([[0,0],[1,0],[1,1],[0,1],[0,0]].map(([u,w])=>new THREE.Vector3(x0+u*CELL,yy,y0+w*CELL))),topLine(c.i+","+c.j===BKSEL?0xffd34d:dead?0x555555:BKD[c.k][4]?0xff5a3c:[0xe0a060,0xd8d0c0,0xffffff][c.t]));L.renderOrder=7;bkG.add(L)}
-   if(BKD[c.k][4]&&!dead){const sl=new THREE.Mesh(box,mat(0x15181b));sl.position.set(x,g+ht-0.9,y);sl.scale.set(1.02,0.35,1.02);bkG.add(sl)}
+   const m=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,g-0.4,y);m.rotation.y=ry;m.scale.y=ht+0.4;bkG.add(m);
+   {const yy=g+ht+0.1,cs=corners(n.g,c.i,c.j),L=new THREE.Line(new THREE.BufferGeometry().setFromPoints([...cs,cs[0]].map(q=>new THREE.Vector3(q.x,yy,q.y))),topLine(n.g.id+"|"+c.i+","+c.j===BKSEL?0xffd34d:dead?0x555555:BKD[c.k][4]?0xff5a3c:[0xe0a060,0xd8d0c0,0xffffff][c.t]));L.renderOrder=7;bkG.add(L)}
+   if(BKD[c.k][4]&&!dead){const sl=new THREE.Mesh(box,mat(0x15181b));sl.position.set(x,g+ht-0.9,y);sl.rotation.y=ry;sl.scale.set(1.02,0.35,1.02);bkG.add(sl)}
    if(burning){const f=new THREE.Mesh(new THREE.ConeGeometry(1.4,2.5+Math.min(6,s.meter/6),6),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.8}));f.position.set(x,g+ht+1.2,y);bkG.add(f)}}
   bkG.userData.n=(bkG.userData.n||0)+1}
  for(const t of tags.filter(t=>t.bk)){t.el.remove()}tags=tags.filter(t=>!t.bk);
@@ -788,10 +817,10 @@ const w2s=(x,y)=>[((x+HEXW/2)/PX)*view.z+view.x,((y+HEXH/2)/PX)*view.z+view.y];
 const s2w=(sx,sy)=>({x:((sx-view.x)/view.z)*PX-HEXW/2,y:((sy-view.y)/view.z)*PX-HEXH/2});
 function sizeMap(){MW=mfig.clientWidth;MH=mfig.clientHeight;const r=Math.min(2,devicePixelRatio||1);mc.width=MW*r;mc.height=MH*r;mx.setTransform(r,0,0,r,0,0);draw()}
 function fitView(){if(!MW)sizeMap();
- const MW=Math.max(200,mfig.clientWidth-(document.body.classList.contains("bkopen")&&!mfig.classList.contains("mini")?$("bk").offsetWidth:0)); // leave out what the bunker drawer covers
- if(MP.g&&MP.t){const z=Math.min(4,Math.max(0.5,Math.min(MW,MH)/(Math.hypot(MP.g.x-MP.t.x,MP.g.y-MP.t.y)/PX*1.8+60)));view.z=z;
-  const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=MW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
- else{view.z=Math.min(MW/1024,MH/888);view.x=(MW-1024*view.z)/2;view.y=(MH-888*view.z)/2}
+ const VW=Math.max(200,mfig.clientWidth-(document.body.classList.contains("bkopen")&&!mfig.classList.contains("mini")?$("bk").offsetWidth:0)); // leave out what the bunker drawer covers
+ if(MP.g&&MP.t){const z=Math.min(4,Math.max(0.5,Math.min(VW,MH)/(Math.hypot(MP.g.x-MP.t.x,MP.g.y-MP.t.y)/PX*1.8+60)));view.z=z;
+  const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=VW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
+ else{view.z=Math.min(VW/1024,MH/888);view.x=(VW-1024*view.z)/2;view.y=(MH-888*view.z)/2}
  draw()}
 function zoomAt(f,sx,sy){const nz=Math.max(0.06,Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;drawSoon()}
 /* town and area names from the game's map markers (towns: names next to a town hall or relic base) */
@@ -840,7 +869,9 @@ function draw(){
   for(const r of [w.mn,w.mx]){if(r>0){mx.strokeStyle="#101a26aa";circle(gx,gy,r*pz);mx.stroke()}}
   mx.setLineDash([]);
   if(MP.t){const [tx,ty]=w2s(MP.t.x,MP.t.y);
-   if(S&&S.disp>0){mx.fillStyle="#b8291a22";mx.strokeStyle="#b8291acc";mx.lineWidth=1.5;circle(tx,ty,S.disp*pz);mx.fill();mx.stroke()}
+   if(S&&S.disp>0){mx.fillStyle="#b8291a22";mx.strokeStyle="#b8291acc";mx.lineWidth=1.5;circle(tx,ty,S.disp*pz);mx.fill();mx.stroke();
+    if(S.disp*pz>26){const lab=(S.w.c==="Intelligence"?"":"±")+Math.round(S.disp)+" m",lx=tx+S.disp*pz*0.71+4,ly=ty-S.disp*pz*0.71-4;mx.font="700 14px \"Barlow Condensed\",sans-serif";const tw=mx.measureText(lab).width;
+     mx.fillStyle="#101a26d9";mx.fillRect(lx-3,ly-13,tw+8,18);mx.fillStyle="#ffb3a6";mx.fillText(lab,lx+1,ly+1)}}
    mx.strokeStyle="#b8291a";mx.lineWidth=2.5;mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(tx,ty);mx.stroke();
    if(S&&S.drift>=0.5){const [ax,ay]=w2s(S.A.e,-S.A.n);mx.strokeStyle="#2b4c7e";mx.setLineDash([4,4]);mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(ax,ay);mx.lineTo(tx,ty);mx.stroke();mx.setLineDash([]);circle(ax,ay,6);mx.stroke()}
    mx.fillStyle="#b8291a";mx.strokeStyle="#fff";mx.lineWidth=2;circle(tx,ty,9);mx.fill();mx.stroke();
@@ -858,6 +889,7 @@ function draw(){
    mx.fillStyle="#101a26e6";mx.fillRect(lx2,ly2,bw,40);mx.fillStyle="#ffd34d";mx.font="700 18px \"Barlow Condensed\",sans-serif";mx.fillText(big,lx2+8,ly2+19);
    mx.fillStyle="#eef3f9";mx.font="600 12px Barlow,sans-serif";mx.fillText(small,lx2+8,ly2+34)}}
  {const now=Date.now();for(const b of BURSTS){const age=(now-b.t)/12000;if(age>1)continue;const [bx,by]=w2s(b.x,b.y);
+  if(b.r&&age<0.3){mx.globalAlpha=1-age/0.3;mx.fillStyle="#ff7a1a22";mx.strokeStyle="#ff7a1a";mx.lineWidth=1.5;circle(bx,by,b.r*pz);mx.fill();mx.stroke()} // blast area, for a few seconds
   mx.globalAlpha=1-age;mx.fillStyle="#ff7a1a";mx.strokeStyle="#3a1a08";mx.lineWidth=1.5;circle(bx,by,Math.max(3,2.5*pz));mx.fill();mx.stroke();mx.globalAlpha=1}}
  for(const c of regionGuns()){const [cx2,cy2]=w2s(c.x,c.y),isC=c.t==="C",col=isC?"#8a4fbf":"#5b6b7d";
   if(isC){mx.fillStyle="#8a4fbf1f";mx.strokeStyle="#8a4fbfcc";mx.lineWidth=1.5;mx.setLineDash([6,4]);circle(cx2,cy2,CG_RANGE*pz);mx.fill();mx.stroke();mx.setLineDash([])}
@@ -879,7 +911,7 @@ $("bkPieces").addEventListener("click",e=>{const b=e.target.closest("[data-k]");
 $("bkTier").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;bkTier=+b.dataset.t;bkSave();bkPanel();setTool("b")});
 $("bkAmmo").addEventListener("change",e=>{bkAmmoSel[wpn().c]=e.target.value;bkSave();bkPanel()});
 $("bkRepair").addEventListener("click",()=>{for(const n of BKNETS)BKST.set(n.id,{hp:n.max,meter:0});bkPanel();draw();bk3D()});
-$("bkClear").addEventListener("click",()=>{BKALL[MP.rg]={};BKST=new Map();bkChanged()});
+$("bkClear").addEventListener("click",()=>{BKALL[MP.rg]={v:2,groups:[]};BKSEL=null;BKST=new Map();bkChanged()});
 $("zi").addEventListener("click",()=>zoomAt(1.4,MW/2,MH/2));$("zo").addEventListener("click",()=>zoomAt(1/1.4,MW/2,MH/2));$("zf").addEventListener("click",fitView);
 /* map controls: click = target (gun first if none) · drag a marker to move it · drag empty map to pan */
 let drag=null,gunDrag=false,isDragging=false,pend=false;
@@ -887,17 +919,19 @@ function showSoon(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=fal
 function hitMarker(sx,sy){
  for(const k of ["t","g"]){const p=MP[k];if(!p)continue;const [x,y]=w2s(p.x,p.y);if(Math.hypot(sx-x,sy-y)<=16)return k}
  return null}
-mc.addEventListener("contextmenu",e=>{if(MP.tool!=="b")return;e.preventDefault();const {i,j}=cellAt(s2w(e.offsetX,e.offsetY)),k=i+","+j;if(bkCells()[k])bkDelete([k])});
+mc.addEventListener("contextmenu",e=>{if(MP.tool!=="b")return;e.preventDefault();const h=bkHit(s2w(e.offsetX,e.offsetY));if(h)bkDelete([h.key])});
 mc.addEventListener("pointerdown",e=>{if(e.button===2)return;const m=MP.tool==="i"||MP.tool==="r"?null:hitMarker(e.offsetX,e.offsetY),p0=s2w(e.offsetX,e.offsetY);
- if(MP.tool==="b"&&!m){const c0=cellAt(p0),k0=c0.i+","+c0.j;if(bkCells()[k0]){const n=netOf(k0);
-  drag={x:e.offsetX,y:e.offsetY,moved:false,cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,bk:{k0,c0,keys:e.shiftKey||!n?[k0]:n.cells.map(c=>c.i+","+c.j)}};
+ if(MP.tool==="b"&&!m){const h=bkHit(p0);if(h){
+  drag={x:e.offsetX,y:e.offsetY,moved:false,cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,bk:{h,p0,single:e.shiftKey}};
   try{mc.setPointerCapture(e.pointerId)}catch(_){}mc.style.cursor="grabbing";return}}
  if(MP.tool==="r")MP.ruler={a:p0,b:p0};
  drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y,moved:false,what:m,ox:m?MP[m].x-p0.x:0,oy:m?MP[m].y-p0.y:0,
   cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,ruler:MP.tool==="r"}; /* canvas origin in client space at drag start */try{mc.setPointerCapture(e.pointerId)}catch(_){}if(m)mc.style.cursor="grabbing"});
 mc.addEventListener("pointermove",e=>{
  if(drag){const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;
-  if(drag.bk){if(drag.moved){const c=cellAt(s2w(lx,ly));BKMOVE={keys:new Set(drag.bk.keys),di:c.i-drag.bk.c0.i,dj:c.j-drag.bk.c0.j};draw()}}
+  if(drag.bk){if(drag.moved){const b=drag.bk,p=s2w(lx,ly);
+   if(b.single){const L=toL(b.h.g,p.x,p.y);BKMOVE={g:b.h.g,ij:b.h.ij,di:Math.floor(L.u/CELL)-b.h.i,dj:Math.floor(L.v/CELL)-b.h.j}}
+   else BKMOVE={g:b.h.g,dx:p.x-b.p0.x,dy:p.y-b.p0.y};drawSoon()}}
   else if(drag.ruler){if(drag.moved){MP.ruler.b=s2w(lx,ly);draw()}}
   else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x=drag.vx+dx;view.y=drag.vy+dy;drawSoon()}}}
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
@@ -907,8 +941,10 @@ mc.addEventListener("pointermove",e=>{
   $("ro").textContent=t}
 });
 mc.addEventListener("pointerup",e=>{
- if(drag&&drag.bk){const b=drag.bk,mv=BKMOVE;BKMOVE=null;drag=null;mc.style.cursor="crosshair";
-  if(mv&&(mv.di||mv.dj)){BKSEL=b.k0;bkRelocate(b.keys,(i,j)=>[i+mv.di,j+mv.dj])}else{BKSEL=BKSEL===b.k0?null:b.k0;bkPanel();draw();bk3D()}return}
+ if(drag&&drag.bk){const b=drag.bk,mv=BKMOVE;BKMOVE=null;drag=null;mc.style.cursor="crosshair";BKSEL=b.h.key;
+  if(mv&&mv.ij){if(mv.di||mv.dj)bkRelocate(b.h.g,[mv.ij],(i,j)=>[i+mv.di,j+mv.dj]);else{bkPanel();draw();bk3D()}}
+  else if(mv&&(mv.dx||mv.dy)){b.h.g.ox+=mv.dx;b.h.g.oy+=mv.dy;bkChanged()}
+  else{bkPanel();draw();bk3D()}return}
  if(drag&&drag.ruler){if(!drag.moved)MP.ruler=null;drag=null;draw();return} // ruler mode never places markers
  if(drag&&!drag.moved&&REG){const p=s2w(e.offsetX,e.offsetY);
   if(MP.tool==="i"){if(S&&MP.g){ // impact: remember where the gun was aimed when this shell was fired
@@ -1142,6 +1178,7 @@ function build(){
  const drape=(ce,cn2,r,col)=>{const pts=[];for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,e=ce+Math.cos(a)*r,n=cn2+Math.sin(a)*r;pts.push(v(e,H(e,n),n).add(new THREE.Vector3(0,0.6,0)))}
   return onTop(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),topLine(col)),4)};
  grp.add(drape(T.e,T.n,Math.max(1.5,S.disp),0xb8291a));          // dispersion ring
+ if(S.disp>1)tags.push({el:tag((S.w.c==="Intelligence"?"":"±")+Math.round(S.disp)+" m","t"),p:v(T.e+S.disp*0.71,H(T.e+S.disp*0.71,T.n+S.disp*0.71)+2,T.n+S.disp*0.71)});
  grp.add(drape(T.e,T.n,1.6*sc,0xb8291a));                         // ground ring under the target pole
  grp.add(onTop(pole(T,hT,0xb8291a,12*sc),6));
  tags.push({el:tag(`Target ${hT.toFixed(1)} m`,"t"),p:v(T.e,hT,T.n).setY(hT*ex+15*sc)});
@@ -1217,12 +1254,14 @@ function stepFx(now){
     const pos=new THREE.Vector3(p.I.e,p.hI*p.ex,-p.I.n),s=Math.max(1,p.sc);
     p.flash=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true}));p.flash.position.copy(pos);
     p.smoke=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshLambertMaterial({color:0x5a5650,transparent:true}));p.smoke.position.copy(pos);
-    fxG.add(p.flash,p.smoke);BURSTS.push({x:p.I.e,y:-p.I.n,t:Date.now()});bkImpact(p.I.e,-p.I.n);draw()}}
+    const br=bkAmmo().R,rp=[];for(let q=0;q<=48;q++){const a2=q/48*Math.PI*2,e=p.I.e+Math.cos(a2)*br,n=p.I.n+Math.sin(a2)*br;rp.push(new THREE.Vector3(e,(hAt(e,-n)+0.6)*p.ex,-n))} // blast radius of the shell, on the ground
+    p.ring=new THREE.Line(new THREE.BufferGeometry().setFromPoints(rp),new THREE.LineBasicMaterial({color:0xff8a3c,transparent:true,depthTest:false}));p.ring.renderOrder=6;
+    fxG.add(p.flash,p.smoke,p.ring);BURSTS.push({x:p.I.e,y:-p.I.n,t:Date.now(),r:br});bkImpact(p.I.e,-p.I.n);draw()}}
   if(p.state===2){const a=(now-p.tb)/1800,s=Math.max(1,p.sc);
    p.flash.scale.setScalar(s*(2+a*10));p.flash.material.opacity=Math.max(0,1-a*3);
    p.smoke.scale.setScalar(s*(1.5+a*6));p.smoke.position.y+=0.04*s;p.smoke.material.opacity=Math.max(0,.75-a*0.75);
-   p.trail.material.opacity=Math.max(0,.85-a*0.6);
-   if(a>=1.4){p.state=3;for(const o of [p.flash,p.smoke,p.trail]){fxG.remove(o);o.geometry.dispose();o.material.dispose()}}}}
+   p.trail.material.opacity=Math.max(0,.85-a*0.6);p.ring.material.opacity=Math.max(0,1-a*0.7);
+   if(a>=1.4){p.state=3;for(const o of [p.flash,p.smoke,p.trail,p.ring]){fxG.remove(o);o.geometry.dispose();o.material.dispose()}}}}
  fx=fx.filter(p=>p.state<3);
 }
 let last3=0;
@@ -1295,7 +1334,7 @@ document.addEventListener("keydown",e=>{
  const act={m:()=>setView(!view3),Tab:togglePanel,g:()=>setTool(MP.tool==="g"?"":"g"),i:()=>setTool(MP.tool==="i"?"":"i"),r:()=>setTool(MP.tool==="r"?"":"r"),
   b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),w:()=>{if(mode!=="map")setMode("map");$("world").hidden?openWorld():closeWorld()},
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
-  ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
+  ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
  if(/^[0-5]$/.test(k))act.w0=()=>wl(k);const fn=/^[0-5]$/.test(k)?act.w0:act[k];
  if(fn){e.preventDefault();fn()}});
 setTool("");$("cgBtn").setAttribute("aria-pressed",cgOn);$("heBtn").setAttribute("aria-pressed",heOn);setMode(mode);setView(view3);try{localStorage.removeItem("fhMeme")}catch(e){}
