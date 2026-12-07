@@ -538,11 +538,6 @@ function calc(){
   self=$("self").checked;G=self?{e:0,n:0}:pos(num("gd"),num("ga"));hG=self?0:num("gh");hT=num("th");T=pos(num("td"),num("ta"));
  }
  const c=solve(G,hG,T,hT,w,ballistics());
- if(mode==="map"&&c.d>0){ // flat-dialled shell: where does it actually meet the terrain along the line of fire?
-  const ux=(c.A.e-G.e)/c.d,un=(c.A.n-G.n)/c.d,stp=Math.max(0.5,c.d/240);let prev=null;c.xl=NaN;
-  for(let x=0;x<=c.d*2.5;x+=stp){const f=x/c.d,e=G.e+ux*x+c.D.e*f,n=G.n+un*x+c.D.n*f,y=hG+x*c.tn*(1-x/c.d),g=hAt(e,-n);
-   if(x>c.d/2&&y<=g){c.xl=prev?prev.x+(x-prev.x)*(prev.y-prev.g)/((prev.y-prev.g)-(y-g)):x;break}prev={x,y,g}}
- }
  const f=Math.max(0,Math.min(1,(c.R-w.mn)/Math.max(1,w.mx-w.mn))),disp=w.a0+(w.a1-w.a0)*f;
  return {...c,w,G,T,hS,hG,hT,disp,self};
 }
@@ -613,7 +608,6 @@ function show(){
  else if(!ok)st=`<span class="warn">Target is too high above the gun for this shell angle. Turn off height correction or raise the angle.</span>`;
  else if(S.R<S.w.mn)st=`<span class="warn">Below minimum range (${S.w.mn} m): can't fire.</span>`;
  else if(S.R>S.w.mx)st=`<span class="warn">Beyond maximum range (${S.w.mx} m).</span>`;
- else if(S.hc&&isFinite(S.xl)&&Math.abs(S.xl-S.d)>=1)st=`Dialled at the flat ${Math.round(S.d)} m, the shell would land about <b>${Math.abs(Math.round(S.xl-S.d))} m ${S.xl<S.d?"short":"long"}</b> if height matters.`;
  else st="In range.";
  const near=MP.g?regionGuns().filter(c=>c.t==="C").map(c=>Math.hypot(c.x-MP.g.x,c.y-MP.g.y)).filter(d=>d<=CG_RANGE).sort((a,b)=>a-b):[];
  if(mode==="map"&&heOn&&!S.hc)st+=` <span class="warn">Height effect needs “Correct range for height difference” turned on.</span>`;
