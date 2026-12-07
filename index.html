@@ -1019,8 +1019,8 @@ function buildTerrain(H,cx,cn,span,ex,img){
 function addObjects(cx,cn,span,ex){ // objects of every loaded region under the terrain patch, shifted into the current frame
  for(const [id,R] of RS){if(!R.obj)continue;const o=id===MP.rg?{x:0,y:0}:offOf(id);
   if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
-  const par=new THREE.Group();par.position.set(o.x,0,o.y);terr.add(par);addObjectsOf(R.obj,o.x,o.y,par,cx,cn,span,ex)}}
-function addObjectsOf(O,ox,oy,par,cx,cn,span,ex){
+  const par=new THREE.Group();par.position.set(o.x,0,o.y);terr.add(par);addObjectsOf(R.obj,o.x,o.y,par,cx,cn,span,ex,R)}}
+function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
  const hAt0=hAt,hL=(x,y)=>hAt0(x+ox,y+oy),own=(x,y)=>inHex(x,y);
  const half=span/2-1,inP=(x,y)=>own(x,y)&&Math.abs(x+ox-cx)<half&&Math.abs(-(y+oy)-cn)<half;
  const dm=new THREE.Object3D(),col=new THREE.Color(),hash=i=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
@@ -1031,7 +1031,9 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex){
  const up=g=>{g.translate(0,0.5,0);return g};
  // trees: [x,y,z,h,r,kind] in decimetres
  const T=O.trees,tk={1:[],2:[],3:[],6:[]};
- for(let i=0;i<T.length;i+=6){if(inP(T[i]/10,T[i+1]/10))(tk[T[i+5]]||tk[2]).push(i)}
+ for(let i=0;i<T.length;i+=6){const x=T[i]/10,y=T[i+1]/10;if(!inP(x,y))continue;
+  if(R&&T[i+2]/10>hL(x,y)+3&&waterIn(R,x,y))continue; // stale foliage from an older coastline: floats over open water in the level file, not in the game
+  (tk[T[i+5]]||tk[2]).push(i)}
  const tg=i=>hL(T[i]/10,T[i+1]/10)*ex,th=i=>T[i+3]/10,tr=i=>Math.max(0.8,T[i+4]/10);
  const green=(base,i,c)=>c.setHex(base).offsetHSL((hash(i)-0.5)*0.04,0,(hash(i+7)-0.5)*0.12);
  const trunks=[...tk[1],...tk[2],...tk[6]],dead=new Set(tk[6]);
