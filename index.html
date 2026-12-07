@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foxhole 3D Artillery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow:wght@400;600&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: short, plain, like a fire order read back over the radio.
+   IDEA: an artillery plotting board laid over the region map: fire solution on top, map and terrain below.
+   PICTURE: the game's own region map (click to place gun, target, impacts) and a 3D terrain diorama built from real height data.
+   COLOUR and TYPE: Warden palette: steel-blue and slate digital-camo ground, navy panels, cold grey-blue sky; signal red only for the target; Saira Stencil titles, Barlow text, Barlow Condensed figures.
+   LAYOUT: inputs left, big solution + map + 3D right; under 900px solution and map first, inputs after. */
+:root{color-scheme:light dark;--bg:light-dark(#a9b4c0,#121821);--ink:light-dark(#0f1823,#e4ebf3);--mut:light-dark(#34414f,#a9b7c6);--pan:light-dark(#1e3a5f,#15253a);--pin:#eef3f9;--acc:light-dark(#b8291a,#ff5a3c);--glass:light-dark(#eef2f7e0,#0f1620e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;background-attachment:fixed}
+/* frosted panels keep text readable over the camo and the photo */
+header.band>*,.res,.legend,.how{background:var(--glass);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:10px}
+header.band>*{display:inline-block;padding:8px 14px}header.band p{display:block;max-width:72ch;margin-top:8px}
+.res{padding:14px 16px}.legend{padding:8px 12px}.how{padding:clamp(18px,3vw,30px)}
+.panel{box-shadow:0 6px 24px #0005}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+h1{font:400 clamp(32px,5vw,48px)/1.05 "Saira Stencil One",Impact,sans-serif;margin:0;text-wrap:balance}
+h2{font:700 22px/1.2 "Barlow Condensed",sans-serif;margin:0 0 8px}
+header p{margin:6px 0 0;color:var(--mut);max-width:72ch}
+.wrap{display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:20px;max-width:1380px;margin:0 auto;padding:0 max(4vw,16px) 24px}
+.panel{background:var(--pan);color:var(--pin);border-radius:10px;padding:18px;align-self:start}
+fieldset{border:0;border-top:1px solid #ffffff2e;margin:0;padding:12px 0 10px}
+fieldset:first-of-type{border:0;padding-top:0}
+legend{font:700 18px "Barlow Condensed",sans-serif;padding:0 0 4px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+label{display:block;font-size:13px;color:#d5dfea}
+input,select,button{font:inherit;font-size:16px}
+input[type=number],select{width:100%;min-height:44px;margin-top:3px;padding:6px 8px;border-radius:6px;border:1px solid #ffffff40;background:#00000030;color:var(--pin)}
+select option,select optgroup{color:#111}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #ffd35c;outline-offset:2px}
+input:disabled{opacity:.45}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--pin)}
+.chk input{width:20px;height:20px}
+.hint{font-size:13px;color:#b9c7d6;margin:4px 0 0}
+.spec{font-size:14px;color:#d5dfea;margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:0 10px}
+.spec b{font-weight:600;color:var(--pin)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2px solid var(--pin);border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;border:0;border-radius:0;background:transparent;color:var(--pin);padding:0 6px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--pin);color:var(--pan)}
+.panel button.mini{min-height:36px;padding:0 10px;border-color:var(--pin);color:var(--pin);font-size:14px}
+.panel button.mini:hover{background:var(--pin);color:var(--pan)}
+.cal{background:#00000030;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.out{display:grid;gap:14px;align-content:start}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:6px 24px;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.big{font:700 clamp(44px,7vw,80px)/1 "Barlow Condensed",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big small{font-size:.45em;font-weight:500;margin-left:4px}
+.lab{font-size:14px;color:var(--mut)}
+.sub{grid-column:1/-1;font-size:15px;font-variant-numeric:tabular-nums}
+#oSub{min-height:calc(3 * 1.55em)}#oSt{min-height:calc(2 * 1.55em)} /* reserved so changing text never moves the map below */
+.sub b{font-weight:600;white-space:nowrap}
+.warn{color:var(--acc);font-weight:600}
+button{min-height:44px;padding:0 16px;border-radius:6px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+button:hover{background:var(--ink);color:var(--bg)}
+.fig{position:relative;min-height:440px;border-radius:10px;overflow:hidden;background:#c3ccd6}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#mapfig{min-height:540px;background:#1c2836;touch-action:none}
+#mapfig canvas{cursor:crosshair}
+.tag{position:absolute;transform:translate(-50%,-130%);background:#101a26e6;color:#eef3f9;font:600 13px Barlow,sans-serif;padding:2px 7px;border-radius:4px;white-space:nowrap;pointer-events:none}
+.tag.t{background:#b8291ae6}
+.tools{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.tools>*{pointer-events:auto}
+.tools button{background:#101a26d9;color:#eef3f9;border-color:transparent;min-height:40px;font-size:14px}
+.tools button[aria-pressed=true]{background:#b8291a}
+.tools button.g[aria-pressed=true]{background:#2b4c7e}
+.tools button.i[aria-pressed=true]{background:#c07a12}
+.tools button.cg[aria-pressed=true]{background:#8a4fbf}
+.tools button.r[aria-pressed=true]{background:#e0b000;color:#101a26}
+.tools button.he[aria-pressed=true]{background:#2f9e57}
+.tools button.fire{background:#b8291a;color:#fff;letter-spacing:.02em}.tools button.fire:hover{background:#e0402e}
+.tools label{color:#101a26;background:#eef3f9cc;padding:4px 8px;border-radius:6px;display:flex;gap:6px;align-items:center;font-size:14px}
+.tools select{min-height:32px;margin:0;padding:2px 4px;background:#fff;color:#111;border:1px solid #888}
+.windrow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:center}
+.compass{width:118px;height:118px;cursor:grab;touch-action:none;display:block}
+.compass:focus-visible{outline:3px solid #ffd35c;outline-offset:2px;border-radius:50%}
+.cmp-ring{fill:#0b1622;stroke:#8fa6bf;stroke-width:2}.cmp-in{fill:none;stroke:#ffffff22}
+.compass text{fill:#d5dfea;font:700 13px "Barlow Condensed",sans-serif;text-anchor:middle}.compass .cmp-n{fill:#ff8a73}
+.cmp-ticks line{stroke:#8fa6bf;stroke-width:1.5}.cmp-arrow{fill:#7fb2ff;stroke:#0b1622;stroke-width:1.5}.cmp-hub{fill:#eef3f9}
+@media(max-width:360px){.windrow{grid-template-columns:1fr}}
+.hintmap{background:#eef3f9e6;color:#101a26;font-size:14px;font-weight:600;padding:8px 10px;border-radius:6px}
+.regbtn{width:100%;min-height:52px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:#00000030;border:1px solid #ffffff40;color:var(--pin);text-align:left;padding:6px 12px}
+.regbtn:hover{background:#ffffff1c;color:var(--pin)}
+.regbtn #rgName{font:700 21px/1.1 "Barlow Condensed",sans-serif}.regbtn .chg{font-size:12px;font-weight:400;color:#b9c7d6}
+.world{position:absolute;inset:0;z-index:6;background:#0d1520}
+.world svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.world .hx{cursor:pointer;outline:none}
+.world .hx .edge{fill:none;stroke:#0d1520;stroke-width:5}
+.world .hx:hover .edge,.world .hx:focus-visible .edge{stroke:#ffd35c;stroke-width:9}
+.world .hx.cur .edge{stroke:#ff5a3c;stroke-width:9}
+.world .hx:hover image{filter:brightness(1.15)}
+.world text{font:700 27px "Barlow Condensed",sans-serif;fill:#fff;paint-order:stroke;stroke:#0d1520d0;stroke-width:7px;text-anchor:middle;pointer-events:none}
+.wlabel{position:absolute;left:12px;top:12px;background:#101a26e6;color:#eef3f9;font:700 22px "Barlow Condensed",sans-serif;padding:4px 12px;border-radius:6px;pointer-events:none}
+.wclose{position:absolute;right:12px;top:12px;background:#101a26d9;color:#eef3f9;border-color:transparent;min-height:40px}
+.readout{position:absolute;top:10px;left:10px;background:#101a26d9;color:#eef3f9;font-size:14px;padding:4px 10px;border-radius:6px;pointer-events:none}
+.msg{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:#eef3f9;pointer-events:none}
+.legend{font-size:14px;color:var(--mut);display:flex;gap:18px;flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:6px}
+.legend i.d{border-top:3px dashed #555}
+.legend i.r{width:16px;height:12px;border:2px solid #2b6cd1;background:#2b6cd140;border-radius:2px;vertical-align:-1px}
+.legend i.o{width:12px;height:12px;border:2px solid var(--acc);border-radius:50%;vertical-align:-1px}
+.how{max-width:1380px;margin:0 auto}
+.how .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:20px 32px}
+.how p{margin:0 0 8px;max-width:68ch}
+.how a{color:inherit}
+.tools button.b[aria-pressed=true]{background:#6f6658}
+.tag.b{background:#3a3128e6}
+.bk{background:var(--pan);color:var(--pin);border-radius:10px;padding:16px 18px;box-shadow:0 6px 24px #0005}
+.bk h2{margin:0}.bkhead{display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}.bkhead .hint{margin:0}
+.bkctl{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;align-items:start}
+.bkpieces{display:flex;flex-wrap:wrap;gap:6px}
+.bkpieces button{min-height:36px;padding:0 10px;font-size:14px;border:1px solid #ffffff55;color:var(--pin);display:flex;gap:6px;align-items:center}
+.bkpieces button i{display:inline-grid;place-items:center;min-width:18px;padding:0 2px;height:18px;border-radius:3px;background:#a9a59b;color:#101a26;font:700 12px "Barlow Condensed",sans-serif;font-style:normal}
+.bkpieces button i.g{outline:2px solid #ff5a3c}
+.bkpieces button[aria-pressed=true],.bkpieces button:hover{background:var(--pin);color:var(--pan)}
+.bkside{display:grid;gap:8px}.bkside label{margin:0}.bkbtns{display:flex;gap:8px}.bkbtns button{flex:1}
+.bk .mini{min-height:34px;padding:0 10px;font-size:14px;border-color:var(--pin);color:var(--pin)}.bk .mini:hover{background:var(--pin);color:var(--pan)}
+.bkt{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.bkt th{text-align:left;font-weight:600;color:#b9c7d6;border-bottom:1px solid #ffffff33;padding:4px 8px 4px 0}
+.bkt td{border-bottom:1px solid #ffffff1a;padding:6px 8px 6px 0;vertical-align:top}
+.bkt small{color:#b9c7d6}.bkt tr.dead{opacity:.55}
+.bar{height:5px;background:#00000050;border-radius:3px;margin-top:4px;max-width:140px}.bar i{display:block;height:100%;border-radius:3px}
+.bkfire{color:#ff8a40;font-weight:600;font-size:13px}
+.bknote{margin-top:10px}.bkwarn{color:#ff8a73;margin:10px 0 0}
+@media(max-width:700px){.bkctl{grid-template-columns:1fr}.bkt{display:block;overflow-x:auto}}
+[hidden]{display:none!important}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
+@media(max-width:600px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res button{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="band">
+
+<h1>Foxhole 3D artillery calculator</h1>
+<p>Mark your gun and target on the region map. Heights come from the game's own terrain data, ranges and dispersion from its weapon tables. Wind is corrected from its strength or, better, from where your last shells actually landed.</p>
+</header>
+
+<main class="wrap">
+<form class="panel" id="f" autocomplete="off">
+<fieldset>
+<div class="seg" role="group" aria-label="Mode">
+<button type="button" id="mMap" aria-pressed="true">Map</button>
+<button type="button" id="mSpot" aria-pressed="false">Spotter</button>
+</div>
+</fieldset>
+<fieldset data-m="map">
+<legend>Region</legend>
+<button type="button" class="regbtn" id="rgBtn"><span id="rgName">Loading…</span><span class="chg">Change on the world map</span></button>
+<p class="hint">First click sets the gun, every click after sets the target. Drag either marker to move it; drag the map to pan, scroll to zoom. Neighbouring regions are stitched around it, so long-range guns like the Storm Cannon can aim across the border.</p>
+</fieldset>
+<fieldset>
+<legend>Weapon</legend>
+<select id="wp" aria-label="Weapon"></select>
+<div class="spec" id="spec"></div>
+<div class="row two" style="margin-top:8px">
+<label>Drift per wind level (m)<input type="number" id="wk" step="0.5" min="0"></label>
+<label>Extra range correction (m)<input type="number" id="cf" step="1"></label>
+</div>
+<p class="hint">Drift values are community estimates; the game files don't contain them. Calibrating from impacts replaces them.</p>
+</fieldset>
+<fieldset data-m="spot" hidden>
+<legend>Spotter → gun</legend>
+<label class="chk"><input type="checkbox" id="self"> I'm spotting from the gun</label>
+<div class="row">
+<label>Distance (m)<input type="number" id="gd" step="0.1" inputmode="decimal"></label>
+<label>Azimuth (°)<input type="number" id="ga" step="0.1" inputmode="decimal"></label>
+<label>Height (m)<input type="number" id="gh" step="1" inputmode="decimal"></label>
+</div>
+</fieldset>
+<fieldset data-m="spot" hidden>
+<legend>Spotter → target</legend>
+<div class="row">
+<label>Distance (m)<input type="number" id="td" step="0.1" inputmode="decimal"></label>
+<label>Azimuth (°)<input type="number" id="ta" step="0.1" inputmode="decimal"></label>
+<label>Height (m)<input type="number" id="th" step="1" inputmode="decimal"></label>
+</div>
+<p class="hint">Heights relative to where the spotter stands: up is +, down is −.</p>
+</fieldset>
+<fieldset>
+<legend>Wind</legend>
+<div class="windrow">
+<svg class="compass" id="cmp" viewBox="-64 -64 128 128" role="slider" tabindex="0" aria-label="Wind direction: drag to turn" aria-valuemin="0" aria-valuemax="359">
+<circle r="58" class="cmp-ring"/><circle r="44" class="cmp-in"/>
+<g class="cmp-ticks"></g>
+<text y="-46" class="cmp-n">N</text><text x="49" y="5">E</text><text y="55">S</text><text x="-49" y="5">W</text>
+<g id="cmpArrow"><path d="M0,-40 L9,-16 L3,-18 L3,30 L-3,30 L-3,-18 L-9,-16 Z" class="cmp-arrow"/><circle r="5" class="cmp-hub"/></g>
+</svg>
+<div class="windside">
+<div class="row two">
+<label>Blowing toward (°)<input type="number" id="wd" step="1" inputmode="decimal"></label>
+<label>Level (0–5)<input type="number" id="ws" min="0" max="5" step="0.5"></label>
+</div>
+<p class="hint" style="margin-top:6px">Drag the arrow the way flags and the wind sock point.</p>
+</div>
+</div>
+<div class="seg" role="group" aria-label="Wind sock rings" style="margin-top:8px">
+<button type="button" data-ws="0" title="No wind">0</button><button type="button" data-ws="1" title="Slow flutter, flag barely moving">1</button><button type="button" data-ws="2" title="Gentle flutter, light movement">2</button><button type="button" data-ws="3" title="Steady flutter, moderate pace">3</button><button type="button" data-ws="4" title="Fast flutter, flag snapping">4</button><button type="button" data-ws="5" title="Violent flutter, flag straining">5</button>
+</div>
+<p class="hint" id="wsHint">Five levels by how fast flags flutter: 1 slow, 2 gentle, 3 steady, 4 fast, 5 violent. Direction is where flags and the wind sock point.</p>
+<label style="margin-top:8px">Wind model<select id="wm"><option value="range">Grows with range (current wiki)</option><option value="flat">Fixed offset (older guides)</option></select></label>
+<div class="cal" id="cal" data-m="map"></div>
+</fieldset>
+<fieldset>
+<legend>Height correction</legend>
+<label class="chk"><input type="checkbox" id="hc"> Correct range for height difference</label>
+<label>Assumed shell angle (°)<input type="number" id="an" min="15" max="80" step="1"></label>
+<p class="hint">Shells fly a real arc: firing downhill carries them past the dialled distance (even past max range), uphill falls short. The exact launch angle isn't published; 45° is the default, refine it with impact marks.</p>
+</fieldset>
+</form>
+
+<section class="out" aria-live="polite">
+<div class="res">
+<div><div class="lab">Azimuth</div><div class="big" id="oAz">–</div></div>
+<div><div class="lab">Distance</div><div class="big" id="oR">–</div></div>
+<button type="button" id="cp">Copy</button>
+<div class="sub" id="oSub"></div>
+<div class="sub" id="oSt"></div>
+</div>
+<div class="fig" id="mapfig" data-m="map">
+<canvas id="mc"></canvas>
+<div class="readout" id="ro">Hover the map to read heights</div>
+<div class="msg" id="mmsg">Loading map…</div>
+<div class="world" id="world" hidden><svg id="wsvg" aria-label="World map: click a region"></svg><div class="wlabel" id="wlabel">Pick a region</div><button type="button" class="wclose" id="wclose">Close</button></div>
+<div class="tools">
+<button type="button" id="wmap">World map</button>
+<button type="button" class="cg" id="cgBtn" aria-pressed="false">Coastal guns</button>
+<span class="hintmap" id="hintMap">Click where your gun is.</span>
+<button type="button" class="g" id="tG" aria-pressed="false">Move gun</button>
+<button type="button" class="i" id="tI" aria-pressed="false">Mark impact</button>
+<button type="button" class="r" id="tR" aria-pressed="false">Ruler</button>
+<button type="button" class="b" id="tB" aria-pressed="false">Place bunkers</button>
+<button type="button" class="he" id="heBtn" aria-pressed="false">Height effect</button>
+<button type="button" id="zi" aria-label="Zoom in">+</button>
+<button type="button" id="zo" aria-label="Zoom out">−</button>
+<button type="button" id="zf">Fit</button>
+</div>
+</div>
+<div class="fig" id="fig">
+<div class="tools">
+<button type="button" id="rv">Overview</button>
+<button type="button" id="fg">Gun</button>
+<button type="button" id="ft">Target</button>
+<button type="button" class="fire" id="fireBtn">Fire</button>
+<label>Height exaggeration <select id="ex" aria-label="Height exaggeration"><option>1</option><option selected>2</option><option>4</option></select></label>
+</div>
+</div>
+<div class="legend"><span><i></i>Corrected shot</span><span><i class="d"></i>Where it lands if dialled at the flat map distance (no height correction)</span><span><i class="o"></i>Dispersion at this range</span><span><i class="r"></i>Reachable ground (min–max range)</span><span>3D: drag to rotate · scroll to zoom · right-drag to pan</span></div>
+<section class="bk" id="bk" data-m="map">
+<div class="bkhead"><h2>Enemy bunkers</h2><p class="hint">Lay out the enemy's bunker on the map at true scale (5 m build grid) and see how many shells it takes. Fire applies real damage.</p></div>
+<div class="bkctl">
+<div class="bkpieces" id="bkPieces" role="group" aria-label="Piece"></div>
+<div class="bkside">
+<div class="seg" id="bkTier" role="group" aria-label="Tier"><button type="button" data-t="0">T1</button><button type="button" data-t="1">T2</button><button type="button" data-t="2">T3</button></div>
+<label>Shell<select id="bkAmmo"></select></label>
+<div class="bkbtns"><button type="button" class="mini" id="bkRepair">Repair all</button><button type="button" class="mini" id="bkClear">Remove all</button></div>
+</div>
+</div>
+<div id="bkOut"></div>
+<p class="hint bknote">Touching pieces form one network with shared health: max = integrity × sum of piece health. Below the breach line, HE can break pieces off. Damage per shell uses the game's splash radius and falloff, the tier's damage reduction (HE: T1 −25%, T2 −35%, T3 −75%, trench −97%) and artillery shelters. Fire: each incendiary hit fills a hidden meter (4C rocket +3, incendiary mortar +1.5). The game rolls the chance to ignite from how full it is (the exact roll isn't in the data files). From Medium (8) a fire keeps growing in clear weather, except on concrete (T3) and trenches. Repairs, rain and freshly poured concrete are not modelled.</p>
+</section>
+</section>
+</main>
+
+<section class="band how">
+<h2>How the solution is worked out</h2>
+<div class="cols">
+<p><b>Map and heights.</b> Region maps and terrain were extracted from the game files. The map is 2184 m wide; heights are sampled every 2 m. Wherever the map shows water, ground below 0 m is treated as the water surface (0 m), since shells burst there rather than on the river or sea bed.</p>
+<p><b>Weapons.</b> Ranges and dispersion are read from the game's weapon tables and match the <a href="https://foxhole.wiki.gg/wiki/Artillery">wiki's artillery table</a>. Dispersion grows linearly from minimum to maximum range; the red ring shows it around the target.</p>
+<p><b>Wind.</b> Wind blows in five levels, read from how fast flags flutter (slow, gentle, steady, fast, violent), and pushes shells toward where it blows. The wiki says the effect grows with range, so drift = level × drift per level × distance ⁄ max range; the aim point moves upwind by that much (the "fixed offset" model drops the distance factor, as older guides did). The game files don't hold the drift factors; the defaults per level are community estimates (<a href="https://foxhole.telmap.live/data-reference">Foxhole FCS</a>, <a href="https://github.com/Sheynar/fox-fall">fox-fall</a>). Impact marks replace them with what you measure.</p>
+<p><b>Calibrate from impacts.</b> After a shot, choose Mark impact and click where it landed. The tool measures the real drift (the gap between where it aimed and where the shell fell), averages several impacts to cancel dispersion, and uses that instead of the estimate. Wind changes every few minutes; clear and re-mark when it shifts.</p>
+<p><b>Height.</b> Shells follow an arc, so a target below the gun is reached with a shorter dial and one above needs a longer one. Players report mortars hitting far beyond max range from high ground even into a headwind, and the wiki notes elevated guns can fire past their maximum range. The tool stretches or shortens the dial so a fixed-angle arc passes through the target: R = d ⁄ (1 − Δh ⁄ (d · tan θ)). The game's exact launch angle isn't published (45° default); if impacts land consistently long or short on slopes, adjust it.</p>
+</div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+/* min/max range (m) and dispersion radius at min/max range (m) from the game's mount/weapon tables;
+   w = drift (m) per wind level at max range: community estimate (Foxhole FCS; fox-fall for mortars). */
+const W=[
+ ["Mortar","Cremari Mortar","Both",45,80,5.5,12,10,"mortar"],
+ ["Mortar","HH-d “Peltast” mortar half-track","Warden",45,80,2.5,9.45,10,"halftrack"],
+ ["Mortar","Devitt-Caine Mk. IV MMR","Warden",45,80,2.5,9.45,10,"lighttank"],
+ ["Mortar","Type C “Charon” gunboat","Warden",75,100,2.5,14.5,10,"gunboat"],
+ ["Mortar","74b-1 Ronan Gunship","Colonial",75,100,2.5,14.5,10,"gunboat"],
+ ["Mortar","Emplacement House mortar","Both",10,100,0,0,10,"house"],
+ ["120mm","120-68 “Koronides” Field Gun","Colonial",100,250,22.5,30,12,"fieldgun"],
+ ["120mm","Huber Lariat 120mm","Warden",100,300,25,35,15,"emplaced"],
+ ["120mm","AC-b “Trident” (submarine)","Colonial",100,225,2.5,8.5,12,"sub"],
+ ["120mm","Naval 120mm (Conqueror, Titan, Callahan, Blacksteele)","Both",100,200,2.5,8.5,12,"ship"],
+ ["150mm","Huber Exalt 150mm","Warden",100,300,25,35,22,"emplaced"],
+ ["150mm","Lance-46 “Sarissa”","Colonial",120,250,25,35,20,"tank"],
+ ["150mm","Flood Mk. IX Stain","Warden",120,250,25,35,20,"tank"],
+ ["150mm","50-500 “Thunderbolt” Cannon","Colonial",200,350,32.5,40,26,"emplaced"],
+ ["150mm","Naval 150mm (Titan, Callahan)","Both",100,225,2.5,8.5,22,"ship"],
+ ["300mm","Tempest Cannon RA-2","Both",350,500,50,50,25,"fortgun"],
+ ["300mm","Storm Cannon","Both",400,1000,50,50,40,"fortgun"],
+ ["3C HE rocket","DAE 3b-2 “Hades' Net”","Colonial",300,575,35,52,35,"rocketempl"],
+ ["3C HE rocket","R-17 “Retiarius” Skirmisher","Colonial",375,500,37.5,51,30,"truck"],
+ ["3C HE rocket","O'Brien V.200 Squire","Warden",375,500,39,51,30,"armoredcar"],
+ ["4C fire rocket","Niska-Rycker Mk. IX Skycaller","Warden",275,350,37.5,60,30,"rockethalftrack"],
+ ["4C fire rocket","T13 “Deioneus” Rocket Battery","Colonial",350,400,41.5,57.5,30,"tankette"],
+ ["4C fire rocket","Rycker 4/3-F Wasp Nest","Warden",375,450,37.5,60,30,"rocketfield"],
+ /* Intelligence Center: range from its mount (500–2500 m); the ring is the interception circle, ~250 m at min range, ~120 m at max (wiki). No shell: no wind, no height. */
+ ["Intelligence","Intelligence Center","Both",500,2500,250,120,0,"intel"]
+].map(([c,n,f,mn,mx,a0,a1,w,m])=>({c,n,f,mn,mx,a0,a1,w,m}));
+for(const x of W)x.s=/Hades/.test(x.n)?8:/Retiarius/.test(x.n)?16:/Squire/.test(x.n)?10:/Skycaller/.test(x.n)?17:/Deioneus/.test(x.n)?9:/Wasp/.test(x.n)?12:/^Naval/.test(x.n)?2:1;
+const $=id=>document.getElementById(id);
+/* digital camo ground: pixel clusters in khaki, sand, olive and brown, wrapped so the tile repeats seamlessly */
+(function camo(){
+ const N=64,PX=6,c=document.createElement("canvas");c.width=c.height=N*PX;const g=c.getContext("2d");
+ const bg=getComputedStyle(document.body).backgroundColor.match(/\d+/g)||[169,180,192],dark=(+bg[0]+ +bg[1]+ +bg[2])/3<100;
+ const pal=dark?["#121821","#18212c","#1f2b39","#151d28","#283647"]:["#a9b4c0","#c3ccd5","#7f8d9c","#4f5f73","#93a1b0"]; // Warden steel-blue camo
+ g.fillStyle=pal[0];g.fillRect(0,0,c.width,c.height);
+ let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let k=0;k<260;k++){g.fillStyle=pal[1+Math.floor(rnd()*4)];let x=Math.floor(rnd()*N),y=Math.floor(rnd()*N);
+  for(let n=0,len=6+Math.floor(rnd()*22);n<len;n++){g.fillRect(((x%N)+N)%N*PX,((y%N)+N)%N*PX,PX*2,PX);const d=Math.floor(rnd()*4);x+=d===0?1:d===1?-1:0;y+=d===2?1:d===3?-1:0}}
+ document.body.style.backgroundImage=`url(${c.toDataURL()})`;document.body.style.backgroundSize=`${N*PX}px`;
+})();
+const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","wm","hc","an","ex"];
+const DEF={wp:"7",wk:15,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:0,wm:"range",hc:true,an:45,ex:"2"};
+let groups=[...new Set(W.map(w=>w.c))];
+$("wp").innerHTML=groups.map(g=>`<optgroup label="${g}">`+W.map((w,i)=>w.c===g?`<option value="${i}">${w.n}</option>`:"").join("")+"</optgroup>").join("");
+let saved={};try{saved=JSON.parse(localStorage.getItem("fhArty3")||"{}")}catch(e){}
+if(saved.v!==5&&saved.v!==6)saved.hc=true; // v5: height correction back on by default (field reports: downhill shots carry past max range)
+if(saved.v!==6){if("ws" in saved)saved.ws=Math.round(Math.max(0,Math.min(100,+saved.ws||0))/20);delete saved.wk} // v6: wind in levels 0-5, drift per level
+for(const k of ids){const v=k in saved?saved[k]:DEF[k];const el=$(k);if(el.type==="checkbox")el.checked=!!v;else el.value=v}
+let mode=saved.mode||"map";
+const MP={rg:saved.rg||"DeadlandsHex",g:saved.g||null,t:saved.t||null,imp:Array.isArray(saved.imp)?saved.imp:[],tool:""};
+const num=k=>{const v=parseFloat($(k).value);return isFinite(v)?v:0};
+const rad=Math.PI/180;
+const pos=(d,a)=>({e:d*Math.sin(a*rad),n:d*Math.cos(a*rad)});
+const wpn=()=>W[+$("wp").value]||W[6];
+let S=null;
+
+/* ---------- region data ---------- */
+let REG=null;
+const HEXW=2184,HEXH=2184*888/1024,PX=HEXW/1024;
+/* Every hex sits on the game's axial grid: centre x = gx·¾·width, y = (gy + gx⁄2)·height. Coordinates are metres in the
+   current region's frame (x east, y south, origin = its centre) and carry on past its edge into the neighbours. */
+const RS=new Map();let RSGEN=0,GRID={};
+const hexC=id=>{const r=REGIONS.find(r=>r.id===id);return r?{x:r.gx*0.75*HEXW,y:(r.gy+r.gx/2)*HEXH}:{x:0,y:0}};
+function offOf(id){const a=hexC(id),b=hexC(MP.rg);return {x:a.x-b.x,y:a.y-b.y}}
+const inHex=(x,y)=>Math.abs(y)<=HEXH/2&&Math.abs(x)<=HEXW/2-Math.abs(y)*(HEXW/2)/HEXH;
+function hexIdAt(x,y){ // which region a frame point lies in
+ const c=hexC(MP.rg),wx=x+c.x,wy=y+c.y,q=wx/(0.75*HEXW),r=wy/HEXH-q/2;
+ let rq=Math.round(q),rr=Math.round(r);const rs=Math.round(-q-r),dq=Math.abs(rq-q),dr=Math.abs(rr-r),ds=Math.abs(rs-(-q-r));
+ if(dq>dr&&dq>ds)rq=-rr-rs;else if(dr>ds)rr=-rq-rs;
+ return GRID[rq+","+rr]||null}
+function regAt(x,y){ // {R, lx, ly}: the loaded region holding the point, in that region's own frame
+ if(REG&&inHex(x,y))return {R:REG,lx:x,ly:y};
+ const id=hexIdAt(x,y);if(!id)return null;const R=RS.get(id);
+ if(!R||!R.h){ensureRegion(id,true);return null}
+ const o=offOf(id);return {R,lx:x-o.x,ly:y-o.y}}
+function hAt(x,y){ // metres in the current frame; neighbouring regions' heights are used past the edge
+ const o=regAt(x,y);if(!o)return 0;return hIn(o.R,o.lx,o.ly)}
+function hIn(REG,x,y){
+ const st=REG.step,fx=(x+HEXW/2)/st-0.5,fy=(y+HEXH/2)/st-0.5,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
+ const g=(i,j)=>(i<0||j<0||i>=REG.hw||j>=REG.hh)?NaN:REG.h[j*REG.hw+i];
+ let a=g(ix,iy),b=g(ix+1,iy),c=g(ix,iy+1),d=g(ix+1,iy+1);
+ const v=[a,b,c,d].filter(isFinite);if(!v.length)return 0;
+ const m=v.reduce((p,q)=>p+q,0)/v.length;
+ a=isFinite(a)?a:m;b=isFinite(b)?b:m;c=isFinite(c)?c:m;d=isFinite(d)?d:m;
+ const h=(a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty;
+ if(h<0&&(h<-4||waterIn(REG,x,y)))return 0; // shells burst on the water surface, not the river or sea bed
+ return h;
+}
+function waterIn(REG,x,y){ // the region map paints water blue-grey
+ const u=Math.floor((x+HEXW/2)/PX),v=Math.floor((y+HEXH/2)/PX);if(u<0||v<0||u>=1024||v>=888)return true;
+ const o=(v*1024+u)*4,p=REG.px,r=p[o],g=p[o+1],b=p[o+2];return b>r+10&&g>r+3}
+function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error(src));i.src=src})}
+function pixels(im){const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);return g.getImageData(0,0,c.width,c.height).data}
+function heights(im){const d=pixels(im),h=new Float32Array(im.width*im.height);
+ for(let i=0;i<h.length;i++)h[i]=d[i*4+3]<128?NaN:((d[i*4]<<8)|d[i*4+1])/100-300;return h}
+/* objects packed as int16 (little-endian) in the RGB bytes of a PNG: counts, trees ×6, boxes ×8 (decimetres) */
+function objects(im){const d=pixels(im),n=im.width*im.height,b=new Uint8Array(n*3);
+ for(let i=0;i<n;i++){b[i*3]=d[i*4];b[i*3+1]=d[i*4+1];b[i*3+2]=d[i*4+2]}
+ const v=new Int16Array(b.buffer,0,Math.floor(b.length/2)),nt=v[0]*32768+v[1],nb=v[2]*32768+v[3];
+ return {trees:v.subarray(4,4+nt*6),boxes:v.subarray(4+nt*6,4+nt*6+nb*8)}}
+function rsBump(){RSGEN++;terrKey="";envKey="";showSoon()}
+function ensureRegion(id,full){ // image first (for drawing), then heights and objects when asked for
+ let R=RS.get(id);if(!R){R={id,img:null,px:null,h:null,obj:null,step:2};RS.set(id,R)}
+ if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>{const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0,1024,888);
+  R.img=img;R.px=g.getImageData(0,0,1024,888).data;draw();return R}).catch(()=>{R.pImg=null});
+ if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
+  loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});return R}).catch(()=>{R.pH=null});
+ return R}
+async function loadRegion(id){
+ $("mmsg").textContent="Loading map…";$("mmsg").hidden=false;
+ try{
+  const R=ensureRegion(id,true);await R.pImg;await R.pH;if(!R.h)throw 0;
+  if(MP.rg!==id)return;REG=R;terrKey="";envKey="";
+  $("mmsg").hidden=true;fitView();show();
+  // detail arrives after: 1 m heights for the 3D view; neighbours' maps and heights load around it
+  if(R.step!==1)loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump()}).catch(()=>{});
+  for(const r of REGIONS){const o=offOf(r.id);if(r.id!==id&&Math.hypot(o.x,o.y)<HEXW*1.2)ensureRegion(r.id,true)}
+ }catch(e){$("mmsg").textContent="Couldn't load region data.";}
+}
+/* ---------- world map region picker ---------- */
+let REGIONS=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+function regionName(id){const r=REGIONS.find(r=>r.id===id);return r?r.name:id}
+function buildWorld(){ // flat-top hexes on the game's axial grid: x = column, y = row (south is +)
+ const R=100,H=Math.sqrt(3)*R,cells=REGIONS.map(r=>({r,cx:r.gx*1.5*R,cy:(r.gy+r.gx/2)*H}));
+ const xs=cells.map(c=>c.cx),ys=cells.map(c=>c.cy),pad=14;
+ const minX=Math.min(...xs)-R-pad,minY=Math.min(...ys)-H/2-pad,w=Math.max(...xs)+R+pad-minX,h=Math.max(...ys)+H/2+pad-minY;
+ const pts=(cx,cy)=>[0,60,120,180,240,300].map(a=>`${(cx+R*Math.cos(a*rad)).toFixed(1)},${(cy+R*Math.sin(a*rad)).toFixed(1)}`).join(" ");
+ const svg=$("wsvg");svg.setAttribute("viewBox",`${minX} ${minY} ${w} ${h}`);svg.setAttribute("preserveAspectRatio","xMidYMid meet");
+ svg.innerHTML=`<defs><clipPath id="hexclip" clipPathUnits="objectBoundingBox"><polygon points="0,0.5 0.25,0 0.75,0 1,0.5 0.75,1 0.25,1"/></clipPath></defs>`+
+  cells.map(({r,cx,cy})=>{const words=r.name.split(" "),lines=r.name.length>11&&words.length>1?[words.slice(0,Math.ceil(words.length/2)).join(" "),words.slice(Math.ceil(words.length/2)).join(" ")]:[r.name];
+   return `<g class="hx" tabindex="0" role="button" data-id="${esc(r.id)}" aria-label="${esc(r.name)}"><title>${esc(r.name)}</title>`+
+    `<image href="m/${esc(r.id)}.jpg" x="${cx-R}" y="${cy-H/2}" width="${2*R}" height="${H}" preserveAspectRatio="none" clip-path="url(#hexclip)"/>`+
+    `<polygon class="edge" points="${pts(cx,cy)}"/>`+
+    `<text x="${cx}" y="${cy-(lines.length-1)*15+9}">${lines.map((l,i)=>`<tspan x="${cx}" dy="${i?30:0}">${esc(l)}</tspan>`).join("")}</text></g>`}).join("");
+ svg.querySelectorAll(".hx").forEach(g=>{
+  g.addEventListener("click",()=>selectRegion(g.dataset.id));
+  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectRegion(g.dataset.id)}});
+  g.addEventListener("pointerenter",()=>{$("wlabel").textContent=regionName(g.dataset.id)});
+  g.addEventListener("focus",()=>{$("wlabel").textContent=regionName(g.dataset.id)})});
+ markWorld()}
+function markWorld(){$("wsvg").querySelectorAll(".hx").forEach(g=>g.classList.toggle("cur",g.dataset.id===MP.rg))}
+function openWorld(){markWorld();$("wlabel").textContent="Pick a region";$("world").hidden=false;const c=$("wsvg").querySelector(".hx.cur")||$("wsvg").querySelector(".hx");c&&c.focus({preventScroll:true})}
+function closeWorld(){$("world").hidden=true}
+function selectRegion(id){
+ if(id!==MP.rg){MP.rg=id;MP.g=null;MP.t=null;MP.imp=[];setTool("");REG=null;BKRG=null;draw();show();loadRegion(id)}
+ $("rgName").textContent=regionName(id);closeWorld()}
+$("rgBtn").addEventListener("click",()=>{if(mode!=="map")setMode("map");openWorld()});
+$("wmap").addEventListener("click",openWorld);$("wclose").addEventListener("click",closeWorld);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("world").hidden)closeWorld()});
+fetch("regions.json").then(r=>r.json()).then(j=>{
+ REGIONS=j.regions;if(!REGIONS.some(r=>r.id===MP.rg))MP.rg=REGIONS[0].id;GRID={};for(const r of REGIONS)GRID[r.gx+","+r.gy]=r.id;
+ $("rgName").textContent=regionName(MP.rg);buildWorld();loadRegion(MP.rg);
+ if(!saved.rg)openWorld(); // first visit: start from the world map
+}).catch(()=>{$("mmsg").textContent="Couldn't load the region list."});
+
+/* ---------- wind compass ---------- */
+{const tk=document.querySelector("#cmp .cmp-ticks");let s="";for(let a=0;a<360;a+=15){const r1=a%90?52:48,c=Math.sin(a*rad),k=-Math.cos(a*rad);s+=`<line x1="${(c*r1).toFixed(1)}" y1="${(k*r1).toFixed(1)}" x2="${(c*57).toFixed(1)}" y2="${(k*57).toFixed(1)}"/>`}tk.innerHTML=s}
+function setCompass(){const d=((num("wd")%360)+360)%360;$("cmpArrow").setAttribute("transform",`rotate(${d})`);$("cmp").setAttribute("aria-valuenow",Math.round(d))}
+let cmpDrag=false;
+{const cmp=$("cmp");let on=false;
+ const turn=e=>{const r=cmp.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  $("wd").value=Math.round(((Math.atan2(dx,-dy)/rad)+360)%360);setCompass();showSoon()};
+ cmp.addEventListener("pointerdown",e=>{on=true;cmpDrag=true;try{cmp.setPointerCapture(e.pointerId)}catch(_){}cmp.style.cursor="grabbing";turn(e)});
+ cmp.addEventListener("pointermove",e=>{if(on)turn(e)});
+ cmp.addEventListener("pointerup",()=>{on=false;cmpDrag=false;cmp.style.cursor="";show()});
+ cmp.addEventListener("keydown",e=>{const d={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5}[e.key];if(d){e.preventDefault();$("wd").value=((num("wd")+d)%360+360)%360;setCompass();show()}})}
+
+/* ---------- coastal guns (placed in the region files): Coastal Gun 200 m (game data); AA gun, range not in the data ---------- */
+let CG={},cgOn=false;try{cgOn=localStorage.getItem("fhCG")==="1"}catch(e){}
+const CG_RANGE=200;
+fetch("coastal.json").then(r=>r.json()).then(j=>{CG=j;draw();if(scene&&S)build()}).catch(()=>{});
+function setCG(on){cgOn=on;$("cgBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhCG",on?"1":"")}catch(e){}show()}
+$("cgBtn").addEventListener("click",()=>setCG(!cgOn));
+function setHE(on){heOn=on;$("heBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhHE",on?"1":"")}catch(e){}envKey="";show()}
+$("heBtn").addEventListener("click",()=>setHE(!heOn));
+function regionGuns(){if(!cgOn||!REG)return [];const out=[];
+ for(const [id,R] of RS){if(!R.h&&R!==REG)continue;const o=offOf(id);for(const c of CG[id]||[])out.push({...c,x:c.x+o.x,y:c.y+o.y})}return out}
+
+/* ---------- calculation ---------- */
+function windAt(dAim,w){ // drift vector (e,n) for an aim distance
+ const scale=$("wm").value==="range";
+ if(mode==="map"&&MP.imp.length){ // measured drift from impacts, normalised to 1 m (range model) or absolute
+  let e=0,n=0;for(const o of MP.imp){const f=scale?1/Math.max(1,o.d):1;e+=(o.x-o.ax)*f;n+=-(o.y-o.ay)*f}
+  e/=MP.imp.length;n/=MP.imp.length;const k=scale?dAim:1;return {e:e*k,n:n*k,src:"impacts"};
+ }
+ const mag=num("wk")*Math.max(0,Math.min(5,num("ws")))*(scale?dAim/w.mx:1); // level × drift per level (× distance/max range)
+ const p=pos(mag,num("wd"));return {e:p.e,n:p.n,src:"wind"};
+}
+function calc(){
+ const w=wpn();let G,T,hG,hT,hS=0,self=false;
+ if(mode==="map"){
+  if(!REG||!MP.g||!MP.t)return null;
+  G={e:MP.g.x,n:-MP.g.y};T={e:MP.t.x,n:-MP.t.y};hG=hAt(MP.g.x,MP.g.y);hT=hAt(MP.t.x,MP.t.y);
+ }else{
+  self=$("self").checked;G=self?{e:0,n:0}:pos(num("gd"),num("ga"));hG=self?0:num("gh");hT=num("th");T=pos(num("td"),num("ta"));
+ }
+ const c=solve(G,hG,T,hT,w,ballistics());
+ if(mode==="map"&&c.d>0){ // flat-dialled shell: where does it actually meet the terrain along the line of fire?
+  const ux=(c.A.e-G.e)/c.d,un=(c.A.n-G.n)/c.d,stp=Math.max(0.5,c.d/240);let prev=null;c.xl=NaN;
+  for(let x=0;x<=c.d*2.5;x+=stp){const f=x/c.d,e=G.e+ux*x+c.D.e*f,n=G.n+un*x+c.D.n*f,y=hG+x*c.tn*(1-x/c.d),g=hAt(e,-n);
+   if(x>c.d/2&&y<=g){c.xl=prev?prev.x+(x-prev.x)*(prev.y-prev.g)/((prev.y-prev.g)-(y-g)):x;break}prev={x,y,g}}
+ }
+ const f=Math.max(0,Math.min(1,(c.R-w.mn)/Math.max(1,w.mx-w.mn))),disp=w.a0+(w.a1-w.a0)*f;
+ return {...c,w,G,T,hS,hG,hT,disp,self};
+}
+function ballistics(){const th=Math.max(15,Math.min(80,num("an")||45))*rad;return {th,tn:Math.tan(th),hc:$("hc").checked,cf:num("cf")}}
+/* fire solution for one gun/target pair: wind-shifted aim point, then the dial range (height-corrected if enabled) */
+function solve(G,hG,T,hT,w,b){
+ let A={...T},D={e:0,n:0,src:"wind"};const nb=w.c==="Intelligence";if(nb)b={...b,hc:false,cf:0};
+ for(let i=0;i<(nb?0:5);i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w);A={e:T.e-D.e,n:T.n-D.n}}
+ const V={e:A.e-G.e,n:A.n-G.n},d=Math.hypot(V.e,V.n),az=((Math.atan2(V.e,V.n)/rad)+360)%360;
+ const dh=hT-hG,den=1-dh/(d*b.tn),Rh=den>0&&d>0?d/den:NaN;
+ const R=(b.hc?Rh:d)+b.cf;
+ const disc=1-4*dh/(d*b.tn),xl=disc>=0?d/2*(1+Math.sqrt(disc)):NaN;
+ return {A,D,drift:Math.hypot(D.e,D.n),d,az,dh,R,Rh,hc:b.hc,xl,th:b.th,tn:b.tn};
+}
+/* where the gun can actually hit: march out along 180 bearings and keep the stretches whose dial range is within min..max */
+let ENV=null,ENVF=null,envKey="",heOn=false;try{heOn=localStorage.getItem("fhHE")==="1"}catch(e){}
+function envelope(fast){ // fast: coarse pass used live while the gun is dragged
+ if(mode!=="map"||!REG||!MP.g){ENV=null;return}
+ const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,RSGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,$("wm").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
+ if(key===envKey)return;envKey=key;
+ const G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),NR=fast?60:180,far=w.mx*1.7+60,step=fast?Math.max(2,w.mx/55):Math.max(1,w.mx/250);
+ const scan=bb=>{const rays=[];
+  for(let k=0;k<NR;k++){
+   const a=k/NR*2*Math.PI,se=Math.sin(a),cn=Math.cos(a),segs=[];let start=-1;
+   for(let r=step;r<=far;r+=step){
+    const T={e:G.e+se*r,n:G.n+cn*r},R=solve(G,hG,T,hAt(T.e,-T.n),w,bb).R,ok=isFinite(R)&&R>=w.mn&&R<=w.mx;
+    if(ok&&start<0)start=r;else if(!ok&&start>=0){segs.push([start,r]);start=-1}
+   }
+   if(start>=0)segs.push([start,far]);rays.push(segs)}
+  return rays};
+ ENV={G,NR,rays:scan(b)};
+ // height effect layer: the same reach with height ignored, to compare boundaries bearing by bearing
+ ENVF=heOn&&b.hc?{G,NR,rays:scan({...b,hc:false})}:null;
+}
+function inReach(T){ // is a world point inside the computed envelope?
+ if(!ENV)return true;const dx=T.e-ENV.G.e,dn=T.n-ENV.G.n,r=Math.hypot(dx,dn);
+ const k=Math.round((((Math.atan2(dx,dn))+2*Math.PI)%(2*Math.PI))/(2*Math.PI)*ENV.NR)%ENV.NR;
+ return ENV.rays[k].some(([a,b])=>r>=a-1&&r<=b+1);
+}
+function save(){const o={v:6,mode,rg:MP.rg,g:MP.g,t:MP.t,imp:MP.imp};for(const k of ids){const el=$(k);o[k]=el.type==="checkbox"?el.checked:el.value}try{localStorage.setItem("fhArty3",JSON.stringify(o))}catch(e){}}
+function specs(){const w=wpn();$("spec").innerHTML=`<span>Faction</span><b>${w.f}</b><span>Range</span><b>${w.mn}–${w.mx} m</b><span>${w.c==="Intelligence"?"Listening radius":"Dispersion"}</span><b>${w.a0}–${w.a1} m radius</b>`+(w.c==="Intelligence"?`<span>Listens</span><b>15 min, not in severe weather</b>`:"")}
+function calInfo(){
+ const el=$("cal");if(mode!=="map"){el.hidden=true;return}el.hidden=false;
+ if(!MP.imp.length){el.innerHTML=`<span>No impacts marked. After a shot, use <b>Mark impact</b> on the map.</span>`;return}
+ const D=S?S.D:null,dir=D?((Math.atan2(D.e,D.n)/rad)+360)%360:0;
+ el.innerHTML=`<span>Measured from <b>${MP.imp.length} impact${MP.imp.length>1?"s":""}</b>${D?`: ${Math.hypot(D.e,D.n).toFixed(0)} m toward ${dir.toFixed(0)}°`:""}</span><button type="button" class="mini" id="clr">Clear</button>`;
+ $("clr").addEventListener("click",()=>{MP.imp=[];show()});
+}
+let BKRG=null;
+function show(){
+ save();specs();
+ for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
+ setCompass();S=calc();calInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
+ const ok=S&&isFinite(S.R)&&S.d>0;
+ $("oAz").innerHTML=S&&S.d>0?S.az.toFixed(1)+"<small>°</small>":"–";
+ $("oR").innerHTML=ok?Math.round(S.R)+"<small>m</small>":"–";
+ if(!S){$("oSub").textContent=!REG?"":!MP.g?"Click the map where your gun is.":"Now click the target.";$("oSt").textContent="";draw();if(scene)build();return}
+ const sg=v=>{const r=Math.round(v*10)/10;return (r>0?"+":r<0?"−":"±")+Math.abs(r).toFixed(Math.abs(r)<10?1:0)};
+ let sub=`Flat distance <b>${S.d.toFixed(1)} m</b> · `;
+ sub+=mode==="map"?`gun <b>${S.hG.toFixed(1)} m</b>, target <b>${S.hT.toFixed(1)} m</b> (Δh <b>${sg(S.dh)} m</b>)`:`Δh <b>${sg(S.dh)} m</b>`;
+ if(isFinite(S.Rh)&&Math.abs(S.Rh-S.d)>=0.5&&S.w.c!=="Intelligence")sub+=S.hc?` · height adds <b>${sg(S.Rh-S.d)} m</b>`:` · with height correction <b>${Math.round(S.Rh)} m</b>`;
+ if(S.drift>=0.5)sub+=` · ${S.D.src==="impacts"?"measured wind":"wind"} aims <b>${S.drift.toFixed(0)} m</b> upwind`;
+ sub+=S.w.c==="Intelligence"?` · listening radius <b>${S.disp.toFixed(0)} m</b>`:` · dispersion <b>±${S.disp.toFixed(1)} m</b>`;
+ $("oSub").innerHTML=sub;
+ let st="";
+ if(S.d<=0)st=`<span class="warn">Gun and target are on the same spot.</span>`;
+ else if(!ok)st=`<span class="warn">Target is too high above the gun for this shell angle. Turn off height correction or raise the angle.</span>`;
+ else if(S.R<S.w.mn)st=`<span class="warn">Below minimum range (${S.w.mn} m): can't fire.</span>`;
+ else if(S.R>S.w.mx)st=`<span class="warn">Beyond maximum range (${S.w.mx} m).</span>`;
+ else if(S.hc&&isFinite(S.xl)&&Math.abs(S.xl-S.d)>=1)st=`Dialled at the flat ${Math.round(S.d)} m, the shell would land about <b>${Math.abs(Math.round(S.xl-S.d))} m ${S.xl<S.d?"short":"long"}</b> if height matters.`;
+ else st="In range.";
+ const near=MP.g?regionGuns().filter(c=>c.t==="C").map(c=>Math.hypot(c.x-MP.g.x,c.y-MP.g.y)).filter(d=>d<=CG_RANGE).sort((a,b)=>a-b):[];
+ if(mode==="map"&&heOn&&!S.hc)st+=` <span class="warn">Height effect needs “Correct range for height difference” turned on.</span>`;
+ if(mode==="map"&&near.length)st+=` <span class="warn">Your gun is inside a coastal gun's ${CG_RANGE} m range (${Math.round(near[0])} m away).</span>`;
+ $("oSt").innerHTML=st;
+ if(BKRG!==MP.rg){BKRG=MP.rg;bkNetsBuild()}bkPanel();
+ draw();if(scene)build();
+}
+function setMode(m){mode=m;$("mMap").setAttribute("aria-pressed",m==="map");$("mSpot").setAttribute("aria-pressed",m==="spot");
+ document.querySelectorAll("[data-m]").forEach(el=>el.hidden=el.dataset.m!==m);lastSpan=0;terrKey="";if(m==="map")sizeMap();show()}
+$("mMap").addEventListener("click",()=>setMode("map"));
+$("mSpot").addEventListener("click",()=>setMode("spot"));
+$("wp").addEventListener("change",()=>{$("wk").value=wpn().w;show()});
+document.querySelectorAll("[data-ws]").forEach(b=>b.addEventListener("click",()=>{$("ws").value=b.dataset.ws;show()}));
+$("f").addEventListener("input",e=>{if(e.target.id!=="wp")show()});
+$("f").addEventListener("submit",e=>e.preventDefault());
+$("cp").addEventListener("click",()=>{if(!S||!isFinite(S.R))return;const t=`Azimuth ${S.az.toFixed(1)}° / Distance ${Math.round(S.R)} m`;
+ navigator.clipboard.writeText(t).then(()=>{$("cp").textContent="Copied";setTimeout(()=>$("cp").textContent="Copy",1200)}).catch(()=>{$("cp").textContent="Copy failed"})});
+
+/* ---------- enemy bunkers: place pieces on the 5 m build grid, see how many shells each network takes ----------
+   Piece health and structural integrity: BPStructureDynamicData. Mitigation: DTDamageProfiles. Shell damage and splash: BPAmmoDynamicData.
+   Network rules (wiki, Trench & Bunker Construction System): health is shared, max = SI × Σ piece health,
+   SI = Π piece integrity + 0.15 × inner edges ⁄ all edges (garrison–garrison edges excluded, bonus capped at the product). */
+const BKD={bunker:["Bunker","",[750,2000,3750],.97],corner:["Corner","C",[750,2000,3750],.97],ramp:["Ramp","↑",[750,2000,3750],.97],
+ hearth:["Hearth","F",[750,2000,3750],.97],rifle:["Rifle garrison","R",[750,2000,3750],.86,1],mg:["MG garrison","M",[900,2250,4050],.89,1],
+ at:["AT garrison","A",[650,1600,3450],.82,1],arty:["Howitzer garrison","H",[650,1600,3450],.78,1],obs:["Observation bunker","O",[750,1600,3450],.9],
+ shelter:["Artillery shelter","S",[750,2000,3750],.82],base:["Bunker base","B",[1500,2500,3500],.7],radar:["Radar bunker","RD",[750,1600,3450],.9],
+ lsf:["Large Structure Foundation","LF",[2550,2550,2550],1,0,2,2.4],intel:["Intelligence Center","IC",[2550,2550,2550],.65,0,2,9,1],
+ sc3:["SC-3 Aerial Interceptor Array","AA",[2550,2550,2550],.65,0,2,10,1],storm:["Storm Cannon","SC",[2550,2550,2550],.65,0,2,7,1],
+ weather:["Weather Station","WS",[2550,2550,2550],.65,0,2,8,1],trench:["Trench","T",[1500,1850,3500],1]};
+/* [name, label, HP T1/T2/T3, integrity, garrison, fixed tier, 3D height (m), large structure] — large structures sit on a foundation, are T3 only, can't be breached, and a breach under them destroys the whole network */
+const BKA={he_mortar:{n:"Mortar shell (HE)",D:300,R:5,Ri:2.5,f:1,t:"HE",sh:1},fl_mortar:{n:"Incendiary mortar shell",D:55,R:5.5,Ri:2.25,f:1,t:"IHE",sh:1,b:1.5},
+ sh_mortar:{n:"Shrapnel mortar shell",D:125,R:7.5,Ri:4.5,f:0,t:"SH"},a120:{n:"120mm shell",D:400,R:11.25,Ri:4,f:1,t:"HE",sh:1},
+ a150:{n:"150mm shell",D:900,R:11.25,Ri:7,f:1,t:"HE",sh:1},a300:{n:"300mm shell",D:3000,R:15,Ri:4.5,f:2,t:"HE",sh:0},
+ r3c:{n:"3C High Explosive Rocket",D:700,R:5.5,Ri:2.25,f:1,t:"HE",sh:1},r4c:{n:"4C Fire Rocket",D:145,R:5.5,Ri:2.25,f:1,t:"IHE",sh:1,b:3}};
+const BKCAL={"Mortar":["he_mortar","fl_mortar","sh_mortar"],"120mm":["a120"],"150mm":["a150"],"300mm":["a300"],"3C HE rocket":["r3c"],"4C fire rocket":["r4c"]};
+const BKMIT={HE:[.25,.35,.75,.97],IHE:[.25,.35,.75,.95],SH:[1,1,1,1]},BKFR=[.2,.4,.95,.95],BKCOL=["#8a6a46","#6f6658","#a9a59b"],CELL=5;
+let BKALL={};try{BKALL=JSON.parse(localStorage.getItem("fhBunk")||"{}")||{}}catch(e){}
+let bkKind="bunker",bkTier=2,bkAmmoSel={},BKST=new Map(),BKNETS=[];try{const o=JSON.parse(localStorage.getItem("fhBunkUI")||"{}");bkKind=o.k||bkKind;bkTier=o.t??bkTier;bkAmmoSel=o.a||{}}catch(e){}
+const bkSave=()=>{try{localStorage.setItem("fhBunk",JSON.stringify(BKALL));localStorage.setItem("fhBunkUI",JSON.stringify({k:bkKind,t:bkTier,a:bkAmmoSel}))}catch(e){}};
+const bkCells=()=>BKALL[MP.rg]||(BKALL[MP.rg]={});
+const armIx=c=>c.k==="trench"?3:c.t;
+function bkAmmo(){const w=wpn(),l=BKCAL[w.c]||["a120"],s=bkAmmoSel[w.c];return BKA[l.includes(s)?s:l[0]]}
+function bkNetsBuild(){ // group pieces into networks (trenches stand alone) and work out their health
+ const C=bkCells(),seen=new Set(),nets=[];
+ for(const key in C){if(seen.has(key))continue;const [i0,j0]=key.split(",").map(Number),cells=[],st=[key];seen.add(key);
+  const tr=C[key][0]==="trench";
+  while(st.length){const k=st.pop(),[i,j]=k.split(",").map(Number);cells.push({i,j,k:C[k][0],t:C[k][1]});if(tr)break;
+   for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nk=(i+a)+","+(j+b);if(!seen.has(nk)&&C[nk]&&C[nk][0]!=="trench"){seen.add(nk);st.push(nk)}}}
+  const has=new Set(cells.map(c=>c.i+","+c.j)),gar=c=>!!BKD[c.k][4],byKey=Object.fromEntries(cells.map(c=>[c.i+","+c.j,c]));
+  let shared=0,inner=0;for(const c of cells)for(const [a,b] of [[1,0],[0,1]]){const o=byKey[(c.i+a)+","+(c.j+b)];if(o){shared++;if(!(gar(c)&&gar(o)))inner++}}
+  const n=cells.length,prod=cells.reduce((p,c)=>p*BKD[c.k][3],1),B=4*n-shared,bonus=n>1?Math.min(0.15*inner/B,prod):0,si=n>1?Math.min(1,prod+bonus):1;
+  const sum=cells.reduce((s,c)=>s+BKD[c.k][2][c.t],0),max=n>1?si*sum:sum,nsh=cells.filter(c=>c.k==="shelter").length;
+  const fr=cells.reduce((s,c)=>s+BKFR[armIx(c)],0)/n,id=cells.map(c=>c.i+","+c.j).sort().join(";");
+  const ci=cells.reduce((s,c)=>s+c.i,0)/n,cj=cells.reduce((s,c)=>s+c.j,0)/n;
+  nets.push({id,cells,n,si,prod,bonus,sum,max,breach:(1-si)*max,trench:tr,canBreach:!tr&&cells.some(c=>c.k!=="base"&&c.k!=="lsf"&&!BKD[c.k][7]),large:cells.some(c=>BKD[c.k][7]),
+   shelter:Array.from({length:nsh},(_,k)=>0.15*Math.pow(0.5,k)).reduce((a,b)=>a+b,0),fr,sustain:fr<0.95,
+   x:(ci+0.5)*CELL,y:(cj+0.5)*CELL,tier:Math.max(...cells.map(c=>c.t))})}
+ const old=BKST;BKST=new Map();for(const n of nets)BKST.set(n.id,old.get(n.id)||{hp:n.max,meter:0});
+ for(const n of nets){const s=BKST.get(n.id);if(s.hp>n.max)s.hp=n.max}
+ BKNETS=nets;return nets}
+function bkDamage(net,x,y,a){ // one shell bursting at (x,y): damage to the network (applied once, at its closest piece) and burning it adds
+ let best=0,near=Infinity;
+ for(const c of net.cells){const x0=c.i*CELL,y0=c.j*CELL,dx=Math.max(x0-x,0,x-x0-CELL),dy=Math.max(y0-y,0,y-y0-CELL),d=Math.hypot(dx,dy);near=Math.min(near,d);
+  if(d>=a.R)continue;const s=d<=a.Ri?1:Math.pow(Math.max(0,1-(d-a.Ri)/(a.R-a.Ri)),a.f);
+  const v=a.D*s*(1-BKMIT[a.t][armIx(c)])*(a.sh?1-net.shelter:1);if(v>best)best=v}
+ return {dmg:best,burn:a.b&&near<a.R?a.b:0}}
+function bkExpect(net,a,cx,cy,disp){ // average over the dispersion disk (even sunflower sampling, so the numbers don't flicker)
+ const N=700;let sum=0,hit=0;
+ for(let k=0;k<N;k++){const r=disp*Math.sqrt((k+0.5)/N),t=k*2.399963,{dmg}=bkDamage(net,cx+Math.cos(t)*r,cy+Math.sin(t)*r,a);sum+=dmg;if(dmg>0)hit++}
+ return {mean:sum/N,p:hit/N}}
+function bkPlace(p){const C=bkCells(),i=Math.floor(p.x/CELL),j=Math.floor(p.y/CELL),k=i+","+j;
+ if(C[k]&&C[k][0]===bkKind&&C[k][1]===bkTier)delete C[k];else C[k]=[bkKind,BKD[bkKind][5]??bkTier];bkChanged()}
+function bkChanged(){bkSave();bkNetsBuild();bkPanel();draw();bk3D()}
+function bkImpact(x,y){ // a shell from the Fire animation landed: apply it to every network
+ if(!BKNETS.length)return;const a=bkAmmo();let any=false;
+ for(const n of BKNETS){const s=BKST.get(n.id);if(!s||s.hp<=0)continue;const {dmg,burn}=bkDamage(n,x,y,a);
+  if(dmg>0||burn>0){s.hp=Math.max(0,s.hp-dmg);s.meter=Math.min(200,s.meter+burn);any=true}}
+ if(any){bkPanel();bk3D()}}
+setInterval(()=>{ // fire tick (5 s): grows on its own from Medium in clear weather unless the network is concrete or a trench, else decays 0.5
+ let any=false;for(const n of BKNETS){const s=BKST.get(n.id);if(!s||s.meter<=0||s.hp<=0)continue;any=true;
+  const lv=s.meter>=40?4:s.meter>=25?3:s.meter>=16?2:s.meter>=8?1:0,gain=[0.5,2,3.5,5,5][lv];
+  s.meter=Math.max(0,Math.min(200,n.sustain&&lv>=1?s.meter+gain:s.meter-0.5));s.hp=Math.max(0,s.hp-Math.min(200,s.meter)*(1-n.fr))}
+ if(any){bkPanel();draw();bk3D()}},5000);
+const fmt=v=>Math.round(v).toLocaleString("en-US");
+function bkPanel(){
+ const el=$("bkOut");if(!el)return;const a=bkAmmo(),w=wpn(),nets=BKNETS;
+ const sel=$("bkAmmo"),l=BKCAL[w.c]||["a120"];
+ if(sel.dataset.c!==w.c){sel.innerHTML=l.map(k=>`<option value="${k}">${esc(BKA[k].n)}</option>`).join("");sel.dataset.c=w.c}
+ sel.value=Object.keys(BKA).find(k=>BKA[k]===a);sel.disabled=l.length<2;
+ $("bkTier").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.t===bkTier));
+ $("bkPieces").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===bkKind));
+ if(!nets.length){el.innerHTML=`<p class="hint">No bunkers yet. Choose a piece and tier, turn on <b>Place bunkers</b> on the map, and click to lay pieces on the 5 m build grid. Pieces that touch join one network with shared health.</p>`;return}
+ if(w.c==="Intelligence"){el.innerHTML=`<p class="hint">The Intelligence Center listens; it doesn't shoot. Its ring is the area it intercepts for 15 minutes: about 250 m radius at 500 m, about 120 m at 2500 m.</p>`;return}
+ const T=S&&isFinite(S.R)?{x:S.T.e,y:-S.T.n,d:S.disp}:null,ns=w.s||1;
+ let h=`<table class="bkt"><thead><tr><th>Network</th><th>Health</th><th>Integrity</th><th>Per ${a.b?"hit":"shell"} at current aim</th><th>To destroy</th>${a.b?"<th>Fire</th>":""}<th></th></tr></thead><tbody>`;
+ nets.forEach((n,ix)=>{const s=BKST.get(n.id),dead=s.hp<=0,pct=s.hp/n.max;
+  const kinds=[...new Set(n.cells.map(c=>BKD[c.k][0]))].slice(0,3).join(", ");
+  let per="–",kill="–",fire="";
+  if(dead){per="Destroyed";kill="–"}
+  else if(T){const e=bkExpect(n,a,T.x,T.y,Math.max(0.5,T.d)),mit=BKMIT[a.t][armIx(n.cells[0])];
+   if(mit>=1)per=`No damage: ${esc(a.n)} can't hurt ${n.trench?"trenches":"bunkers"}`;else if(e.p===0)per="Outside the dispersion circle";else if(e.mean<0.05)per=`~0 avg · hits ${(e.p*100).toFixed(1)}%`;
+   else{per=`<b>${e.mean<10?e.mean.toFixed(1):fmt(e.mean)}</b> avg · hits ${Math.round(e.p*100)}%`;const sh=Math.ceil(s.hp/e.mean);
+    const br=n.canBreach?Math.max(0,Math.ceil((s.hp-n.breach)/e.mean)):null;
+    kill=`<b>${fmt(sh)}</b> ${ns>1?"rockets":"shells"}${ns>1?` · ${Math.ceil(sh/ns)} salvo${Math.ceil(sh/ns)>1?"s":""}`:""}${br!==null&&n.si<1?`<br><small>breach zone after ${fmt(br)}</small>`:""}`}
+   if(a.b&&e.p>0){const need=Math.ceil(8/a.b);let pm=0; // salvo: P(hits ≥ need) with hits ~ Binomial(ns, p)
+    for(let k=need;k<=ns;k++){let c=1;for(let q=0;q<k;q++)c=c*(ns-q)/(q+1);pm+=c*Math.pow(e.p,k)*Math.pow(1-e.p,ns-k)}
+    fire=`${ns>1?`one salvo reaches Medium: <b>${Math.round(pm*100)}%</b>`:`Medium after ~<b>${Math.ceil(need/e.p)}</b> shells`}<br><small>${n.sustain?"then keeps burning in clear weather":"concrete/trench: won't sustain itself"} · ${(8*(1-n.fr)).toFixed(1)}+ HP per 5 s</small>`}
+   else if(a.b)fire="–"}
+  const burn=s.meter>0.05&&!dead?` <span class="bkfire">burning ${s.meter.toFixed(1)}</span>`:"";
+  h+=`<tr${dead?' class="dead"':""}><td><b>${ix+1}.</b> ${n.n} piece${n.n>1?"s":""} · T${n.tier+1}<br><small>${esc(kinds)}</small></td>
+   <td><b>${fmt(s.hp)}</b> / ${fmt(n.max)}<div class="bar"><i style="width:${Math.max(0,pct*100).toFixed(1)}%;background:${pct>0.5?"#2f9e57":pct>0.25?"#e0b000":"#d0453a"}"></i></div>${burn}</td>
+   <td>${n.n>1?n.si.toFixed(3):"–"}${n.canBreach&&n.n>1?`<br><small>breachable below ${fmt(n.breach)}</small>`:""}${n.shelter?`<br><small>shelter −${Math.round(n.shelter*100)}% HE</small>`:""}${n.large&&n.canBreach?`<br><small class="bkfire">large structure: any breach destroys the whole network</small>`:""}</td>
+   <td>${per}</td><td>${kill}</td>${a.b?`<td>${fire||"–"}</td>`:""}<td><button type="button" class="mini" data-aim="${ix}">Aim here</button></td></tr>`});
+ h+="</tbody></table>";
+ if(!T)h+=`<p class="hint">Set a gun and target to see shells needed.</p>`;
+ else if(S.R>w.mx||S.R<w.mn)h=`<p class="warn bkwarn">Target is ${S.R>w.mx?"beyond maximum":"inside minimum"} range: numbers assume you could fire anyway (dispersion ±${S.disp.toFixed(0)} m).</p>`+h;
+ el.innerHTML=h;
+ el.querySelectorAll("[data-aim]").forEach(b=>b.addEventListener("click",()=>{const n=nets[+b.dataset.aim];MP.t={x:n.x,y:n.y};show()}))}
+function bkDraw(pz){ // 2D: pieces as squares, health bar per network
+ const C=bkCells(),sz=CELL*pz;
+ for(const key in C){const [i,j]=key.split(",").map(Number),[k,t]=C[key],[x,y]=w2s(i*CELL,j*CELL),s=Math.max(3,sz);
+  mx.fillStyle=k==="trench"?"#5d5040":BKCOL[t];mx.fillRect(x,y,s,s);mx.strokeStyle=BKD[k][7]?"#7a3fd0":BKD[k][4]?"#b8291a":"#101a26";mx.lineWidth=BKD[k][4]||BKD[k][7]?2:1;mx.strokeRect(x+0.5,y+0.5,s-1,s-1);
+  if(s>=14&&BKD[k][1]){mx.fillStyle="#fff";mx.font=`700 ${Math.min(14,s*0.55)/(BKD[k][1].length>1?1.5:1)}px "Barlow Condensed",sans-serif`;mx.textAlign="center";mx.fillText(BKD[k][1],x+s/2,y+s/2+s*0.18);mx.textAlign="left"}}
+ for(const n of BKNETS){const s=BKST.get(n.id),minj=Math.min(...n.cells.map(c=>c.j)),mini=Math.min(...n.cells.map(c=>c.i)),maxi=Math.max(...n.cells.map(c=>c.i));
+  const [x0,y0]=w2s(mini*CELL,minj*CELL),[x1]=w2s((maxi+1)*CELL,0),bw=Math.max(26,x1-x0),pct=Math.max(0,s.hp/n.max);
+  if(s.hp<=0){for(const c of n.cells){const [x,y]=w2s(c.i*CELL,c.j*CELL),q=Math.max(3,sz);mx.fillStyle="#101a26b0";mx.fillRect(x,y,q,q)}}
+  if(s.meter>0.05&&s.hp>0){mx.fillStyle="#ff7a1a66";for(const c of n.cells){const [x,y]=w2s(c.i*CELL,c.j*CELL),q=Math.max(3,sz);mx.fillRect(x,y,q,q)}}
+  mx.fillStyle="#101a26d9";mx.fillRect(x0,y0-9,bw,6);mx.fillStyle=pct>0.5?"#2f9e57":pct>0.25?"#e0b000":"#d0453a";mx.fillRect(x0+1,y0-8,(bw-2)*pct,4)}}
+let bkG=null;
+function bk3D(){ // 3D: pieces as boxes on the ground (true size), darker when damaged, flames when burning
+ if(!scene)return;if(bkG){scene.remove(bkG);bkG.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
+ bkG=new THREE.Group();scene.add(bkG);if(mode!=="map"||!REG)return;
+ const ex=+$("ex").value,box=new THREE.BoxGeometry(CELL,1,CELL).translate(0,0.5,0);
+ for(const n of BKNETS){const s=BKST.get(n.id),dead=s.hp<=0,burning=s.meter>0.05&&!dead;
+  for(const c of n.cells){const x=(c.i+0.5)*CELL,y=(c.j+0.5)*CELL,g=hAt(x,y)*ex,tr=c.k==="trench",ht=dead?0.5:tr?0.6:BKD[c.k][6]||(BKD[c.k][4]?2.6:2);
+   const col=new THREE.Color(tr?"#5d5040":BKCOL[c.t]).lerp(new THREE.Color("#1b1b1b"),dead?0.7:(1-s.hp/n.max)*0.5);
+   const m=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,g-0.4,y);m.scale.y=ht+0.4;bkG.add(m);
+   {const x0=c.i*CELL,y0=c.j*CELL,yy=g+ht+0.1,L=new THREE.Line(new THREE.BufferGeometry().setFromPoints([[0,0],[1,0],[1,1],[0,1],[0,0]].map(([u,w])=>new THREE.Vector3(x0+u*CELL,yy,y0+w*CELL))),topLine(dead?0x555555:BKD[c.k][4]?0xff5a3c:[0xe0a060,0xd8d0c0,0xffffff][c.t]));L.renderOrder=7;bkG.add(L)}
+   if(BKD[c.k][4]&&!dead){const sl=new THREE.Mesh(box,mat(0x15181b));sl.position.set(x,g+ht-0.9,y);sl.scale.set(1.02,0.35,1.02);bkG.add(sl)}
+   if(burning){const f=new THREE.Mesh(new THREE.ConeGeometry(1.4,2.5+Math.min(6,s.meter/6),6),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.8}));f.position.set(x,g+ht+1.2,y);bkG.add(f)}}
+  bkG.userData.n=(bkG.userData.n||0)+1}
+ for(const t of tags.filter(t=>t.bk)){t.el.remove()}tags=tags.filter(t=>!t.bk);
+ BKNETS.forEach((n,ix)=>{const s=BKST.get(n.id),g=hAt(n.x,n.y)*ex;tags.push({bk:1,el:tag(s.hp<=0?`${ix+1}. destroyed`:`${ix+1}. ${fmt(s.hp)} / ${fmt(n.max)} HP`,"b"),p:new THREE.Vector3(n.x,g+5,n.y)})})}
+
+/* ---------- 2D map ---------- */
+const mfig=$("mapfig"),mc=$("mc"),mx=mc.getContext("2d");let view={z:1,x:0,y:0},MW=0,MH=0;
+const w2s=(x,y)=>[((x+HEXW/2)/PX)*view.z+view.x,((y+HEXH/2)/PX)*view.z+view.y];
+const s2w=(sx,sy)=>({x:((sx-view.x)/view.z)*PX-HEXW/2,y:((sy-view.y)/view.z)*PX-HEXH/2});
+function sizeMap(){MW=mfig.clientWidth;MH=mfig.clientHeight;const r=Math.min(2,devicePixelRatio||1);mc.width=MW*r;mc.height=MH*r;mx.setTransform(r,0,0,r,0,0);draw()}
+function fitView(){if(!MW)sizeMap();
+ if(MP.g&&MP.t){const z=Math.min(4,Math.max(0.5,Math.min(MW,MH)/(Math.hypot(MP.g.x-MP.t.x,MP.g.y-MP.t.y)/PX*1.8+60)));view.z=z;
+  const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=MW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
+ else{view.z=Math.min(MW/1024,MH/888);view.x=(MW-1024*view.z)/2;view.y=(MH-888*view.z)/2}
+ draw()}
+function zoomAt(f,sx,sy){const nz=Math.max(0.06,Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;draw()}
+function circle(x,y,r){mx.beginPath();mx.arc(x,y,r,0,7)}
+function draw(){
+ if(!MW||mode!=="map")return;
+ mx.clearRect(0,0,MW,MH);
+ if(!REG)return;
+ const hexPath=(ox,oy)=>{mx.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>{const [sx,sy]=w2s(ox+a*HEXW/4,oy+b*HEXH/2);mx[i?"lineTo":"moveTo"](sx,sy)});mx.closePath()};
+ mx.imageSmoothingEnabled=view.z<2;const labels=[];
+ for(const r of REGIONS){const o=offOf(r.id),[x0,y0]=w2s(o.x-HEXW/2,o.y-HEXH/2),ww=1024*view.z,hh=888*view.z;
+  if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
+  const Rg=r.id===MP.rg?REG:ensureRegion(r.id,false);
+  mx.save();hexPath(o.x,o.y);mx.clip();
+  if(Rg&&Rg.img)mx.drawImage(Rg.img,x0,y0,ww,hh);else{mx.fillStyle="#2a3644";mx.fill()}
+  if(r.id!==MP.rg){mx.fillStyle="#0d152022";mx.fill()}
+  mx.restore();hexPath(o.x,o.y);mx.strokeStyle=r.id===MP.rg?"#ffd34d":"#0d1520";mx.lineWidth=r.id===MP.rg?2:1.5;mx.stroke();
+  if(r.id!==MP.rg)labels.push([r.name,...w2s(o.x,o.y)])}
+ mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
+ for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
+ const pz=view.z/PX,w=wpn();bkDraw(pz);
+ if(MP.g){const [gx,gy]=w2s(MP.g.x,MP.g.y);
+  if(ENV&&ENVF){ // height effect: where the outer/inner reach moves because of terrain height
+   const da=Math.PI/ENV.NR*1.06,band=(fill,pairs)=>{mx.fillStyle=fill;mx.beginPath();
+     for(const [k,r0,r1] of pairs){if(Math.abs(r1-r0)<1)continue;const a=k/ENV.NR*2*Math.PI-Math.PI/2,lo=Math.min(r0,r1),hi=Math.max(r0,r1);
+      mx.moveTo(gx+Math.cos(a-da)*lo*pz,gy+Math.sin(a-da)*lo*pz);mx.arc(gx,gy,hi*pz,a-da,a+da);mx.arc(gx,gy,lo*pz,a+da,a-da,true);mx.closePath()}mx.fill()};
+   const gain=[],loss=[];
+   ENV.rays.forEach((segs,k)=>{const f=ENVF.rays[k];if(!segs.length||!f.length)return;
+    const oH=segs[segs.length-1][1],oF=f[f.length-1][1],iH=segs[0][0],iF=f[0][0];
+    (oH>oF?gain:loss).push([k,oF,oH]);(iH<iF?gain:loss).push([k,iF,iH])});
+   band("#2f9e5799",gain);band("#d0453a88",loss)}
+  if(ENV){ // reachable ground, one annular wedge per bearing stretch
+   const da=Math.PI/ENV.NR*1.06;mx.fillStyle="#2b6cd133";mx.beginPath();
+   ENV.rays.forEach((segs,k)=>{const a=k/ENV.NR*2*Math.PI-Math.PI/2; // bearing 0 = north = up on screen
+    for(const [r0,r1] of segs){mx.moveTo(gx+Math.cos(a-da)*r0*pz,gy+Math.sin(a-da)*r0*pz);mx.arc(gx,gy,r1*pz,a-da,a+da);mx.arc(gx,gy,r0*pz,a+da,a-da,true);mx.closePath()}});
+   mx.fill()}
+  mx.setLineDash([3,5]);mx.lineWidth=1.2;
+  for(const r of [w.mn,w.mx]){if(r>0){mx.strokeStyle="#101a26aa";circle(gx,gy,r*pz);mx.stroke()}}
+  mx.setLineDash([]);
+  if(MP.t){const [tx,ty]=w2s(MP.t.x,MP.t.y);
+   if(S&&S.disp>0){mx.fillStyle="#b8291a22";mx.strokeStyle="#b8291acc";mx.lineWidth=1.5;circle(tx,ty,S.disp*pz);mx.fill();mx.stroke()}
+   mx.strokeStyle="#b8291a";mx.lineWidth=2.5;mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(tx,ty);mx.stroke();
+   if(S&&S.drift>=0.5){const [ax,ay]=w2s(S.A.e,-S.A.n);mx.strokeStyle="#2b4c7e";mx.setLineDash([4,4]);mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(ax,ay);mx.lineTo(tx,ty);mx.stroke();mx.setLineDash([]);circle(ax,ay,6);mx.stroke()}
+   mx.fillStyle="#b8291a";mx.strokeStyle="#fff";mx.lineWidth=2;circle(tx,ty,9);mx.fill();mx.stroke();
+   mx.beginPath();mx.moveTo(tx-14,ty);mx.lineTo(tx+14,ty);mx.moveTo(tx,ty-14);mx.lineTo(tx,ty+14);mx.stroke()}
+  mx.fillStyle="#2b4c7e";mx.strokeStyle="#fff";mx.lineWidth=2;mx.beginPath();mx.rect(gx-8,gy-8,16,16);mx.fill();mx.stroke();
+ }
+ if(MP.ruler){const {a,b}=MP.ruler,d=Math.hypot(b.x-a.x,b.y-a.y);
+  if(d>0.5){const [ax2,ay2]=w2s(a.x,a.y),[bx2,by2]=w2s(b.x,b.y),az=((Math.atan2(b.x-a.x,-(b.y-a.y))/rad)+360)%360,dh=hAt(b.x,b.y)-hAt(a.x,a.y);
+   mx.lineWidth=5;mx.strokeStyle="#101a26aa";mx.beginPath();mx.moveTo(ax2,ay2);mx.lineTo(bx2,by2);mx.stroke();
+   mx.lineWidth=2.5;mx.strokeStyle="#ffd34d";mx.setLineDash([10,6]);mx.stroke();mx.setLineDash([]);
+   for(const [px2,py2] of [[ax2,ay2],[bx2,by2]]){mx.fillStyle="#ffd34d";mx.strokeStyle="#101a26";mx.lineWidth=2;circle(px2,py2,5);mx.fill();mx.stroke()}
+   const big=`${d<1000?d.toFixed(1):Math.round(d)} m`,small=`${az.toFixed(1)}° · Δh ${dh>=0?"+":"−"}${Math.abs(dh).toFixed(1)} m`;
+   mx.font="700 18px \"Barlow Condensed\",sans-serif";const w1=mx.measureText(big).width;mx.font="600 12px Barlow,sans-serif";const w2=mx.measureText(small).width;
+   const bw=Math.max(w1,w2)+16,lx2=(ax2+bx2)/2-bw/2,ly2=(ay2+by2)/2-44;
+   mx.fillStyle="#101a26e6";mx.fillRect(lx2,ly2,bw,40);mx.fillStyle="#ffd34d";mx.font="700 18px \"Barlow Condensed\",sans-serif";mx.fillText(big,lx2+8,ly2+19);
+   mx.fillStyle="#eef3f9";mx.font="600 12px Barlow,sans-serif";mx.fillText(small,lx2+8,ly2+34)}}
+ {const now=Date.now();for(const b of BURSTS){const age=(now-b.t)/12000;if(age>1)continue;const [bx,by]=w2s(b.x,b.y);
+  mx.globalAlpha=1-age;mx.fillStyle="#ff7a1a";mx.strokeStyle="#3a1a08";mx.lineWidth=1.5;circle(bx,by,Math.max(3,2.5*pz));mx.fill();mx.stroke();mx.globalAlpha=1}}
+ for(const c of regionGuns()){const [cx2,cy2]=w2s(c.x,c.y),isC=c.t==="C",col=isC?"#8a4fbf":"#5b6b7d";
+  if(isC){mx.fillStyle="#8a4fbf1f";mx.strokeStyle="#8a4fbfcc";mx.lineWidth=1.5;mx.setLineDash([6,4]);circle(cx2,cy2,CG_RANGE*pz);mx.fill();mx.stroke();mx.setLineDash([])}
+  mx.fillStyle=col;mx.strokeStyle="#fff";mx.lineWidth=2;mx.beginPath();mx.moveTo(cx2,cy2-10);mx.lineTo(cx2+9,cy2+7);mx.lineTo(cx2-9,cy2+7);mx.closePath();mx.fill();mx.stroke();
+  const d=MP.g?Math.round(Math.hypot(c.x-MP.g.x,c.y-MP.g.y)):null,lab=(isC?"Coastal gun":"AA gun")+(d!==null?` · ${d} m`:"")+(isC?` · range ${CG_RANGE} m`:"");
+  mx.font="600 12px Barlow,sans-serif";const tw=mx.measureText(lab).width;mx.fillStyle="#101a26d9";mx.fillRect(cx2+12,cy2-9,tw+10,18);mx.fillStyle="#eef3f9";mx.fillText(lab,cx2+17,cy2+4);
+  if(MP.g&&isC&&d<=CG_RANGE*1.6){const [gx2,gy2]=w2s(MP.g.x,MP.g.y);mx.strokeStyle="#8a4fbf";mx.lineWidth=1.5;mx.setLineDash([2,4]);mx.beginPath();mx.moveTo(gx2,gy2);mx.lineTo(cx2,cy2);mx.stroke();mx.setLineDash([])}}
+ for(const o of MP.imp){const [ix,iy]=w2s(o.x,o.y);mx.strokeStyle="#101a26";mx.lineWidth=4;mx.beginPath();mx.moveTo(ix-7,iy-7);mx.lineTo(ix+7,iy+7);mx.moveTo(ix+7,iy-7);mx.lineTo(ix-7,iy+7);mx.stroke();
+  mx.strokeStyle="#f0a030";mx.lineWidth=2;mx.stroke()}
+}
+function setTool(t){MP.tool=t;$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
+ if(t!=="r"&&MP.ruler){MP.ruler=null;draw()}
+ $("hintMap").textContent=t==="b"?`Click to place: ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click it again to remove`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where the shell landed.":!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
+$("tG").addEventListener("click",()=>setTool(MP.tool==="g"?"":"g"));$("tR").addEventListener("click",()=>setTool(MP.tool==="r"?"":"r"));$("tI").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tB").addEventListener("click",()=>setTool(MP.tool==="b"?"":"b"));
+$("bkPieces").innerHTML=Object.entries(BKD).map(([k,d])=>`<button type="button" data-k="${k}"><i class="${d[4]?"g":""}">${esc(d[1]||"■")}</i>${esc(d[0])}</button>`).join("");
+$("bkPieces").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;bkKind=b.dataset.k;bkSave();bkPanel();setTool("b")});
+$("bkTier").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;bkTier=+b.dataset.t;bkSave();bkPanel();setTool("b")});
+$("bkAmmo").addEventListener("change",e=>{bkAmmoSel[wpn().c]=e.target.value;bkSave();bkPanel()});
+$("bkRepair").addEventListener("click",()=>{for(const n of BKNETS)BKST.set(n.id,{hp:n.max,meter:0});bkPanel();draw();bk3D()});
+$("bkClear").addEventListener("click",()=>{BKALL[MP.rg]={};BKST=new Map();bkChanged()});
+$("zi").addEventListener("click",()=>zoomAt(1.4,MW/2,MH/2));$("zo").addEventListener("click",()=>zoomAt(1/1.4,MW/2,MH/2));$("zf").addEventListener("click",fitView);
+/* map controls: click = target (gun first if none) · drag a marker to move it · drag empty map to pan */
+let drag=null,gunDrag=false,isDragging=false,pend=false;
+function showSoon(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;show()})} // coalesce drag updates to one per frame
+function hitMarker(sx,sy){
+ for(const k of ["t","g"]){const p=MP[k];if(!p)continue;const [x,y]=w2s(p.x,p.y);if(Math.hypot(sx-x,sy-y)<=16)return k}
+ return null}
+mc.addEventListener("pointerdown",e=>{const m=MP.tool==="i"||MP.tool==="r"?null:hitMarker(e.offsetX,e.offsetY),p0=s2w(e.offsetX,e.offsetY);
+ if(MP.tool==="r")MP.ruler={a:p0,b:p0};
+ drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y,moved:false,what:m,ox:m?MP[m].x-p0.x:0,oy:m?MP[m].y-p0.y:0,
+  cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,ruler:MP.tool==="r"}; /* canvas origin in client space at drag start */try{mc.setPointerCapture(e.pointerId)}catch(_){}if(m)mc.style.cursor="grabbing"});
+mc.addEventListener("pointermove",e=>{
+ if(drag){const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;
+  if(drag.ruler){if(drag.moved){MP.ruler.b=s2w(lx,ly);draw()}}
+  else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x=drag.vx+dx;view.y=drag.vy+dy;draw()}}}
+ else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
+ if(REG){const p=s2w(e.offsetX,e.offsetY);let t=`Height ${hAt(p.x,p.y).toFixed(1)} m`;
+  if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
+   t+=` · ${Math.round(c.d)} m from gun · dial ${isFinite(c.R)?Math.round(c.R)+" m":"–"}`+(isFinite(c.R)&&c.R>=w.mn&&c.R<=w.mx?" · in reach":" · out of reach")}
+  $("ro").textContent=t}
+});
+mc.addEventListener("pointerup",e=>{
+ if(drag&&drag.ruler){if(!drag.moved)MP.ruler=null;drag=null;draw();return} // ruler mode never places markers
+ if(drag&&!drag.moved&&REG){const p=s2w(e.offsetX,e.offsetY);
+  if(MP.tool==="i"){if(S&&MP.g){ // impact: remember where the gun was aimed when this shell was fired
+    MP.imp.push({x:p.x,y:p.y,ax:S.A.e,ay:-S.A.n,d:Math.max(1,S.d)});if(MP.imp.length>8)MP.imp.shift()}}
+  else if(MP.tool==="b"){bkPlace(p);drag=null;return}
+  else if(MP.tool==="g"||!MP.g)MP.g=p;
+  else MP.t=p;
+  setTool("");show()}
+ else if(drag&&drag.what){gunDrag=false;isDragging=false;show()} // final recompute (range envelope) after dragging a marker
+ drag=null;mc.style.cursor="crosshair"});
+mc.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),e.offsetX,e.offsetY)},{passive:false});
+const mro=new ResizeObserver(sizeMap);mro.observe(mfig);
+
+/* ---------- 3D ---------- */
+const fig=$("fig");let scene=null,cam,ren,ctl,grp,terr=null,terrKey="",tags=[],shell=null,lastSpan=0,handles=[],focusPts=null,ovl=null,gunObj=null;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function procH(x,n,pts,sig){
+ let Wt=0,sum=0,P=1;
+ for(const p of pts){const w=Math.exp(-((x-p.e)**2+(n-p.n)**2)/(sig*sig));Wt+=w;sum+=w*p.h;P*=1-w}
+ const s=1-P,avg=Wt>1e-9?sum/Wt:0,nz=5*Math.sin(x*0.013)*Math.cos(n*0.011)+2.5*Math.sin(x*0.031+n*0.027)+1.2*Math.sin(x*0.07-n*0.05);
+ return avg*s+nz*(1-s);
+}
+function tag(txt,cls){const t=document.createElement("div");t.className="tag "+(cls||"");t.textContent=txt;fig.appendChild(t);return t}
+/* texture: map art (or a ground tint) with hillshade and contour lines baked in */
+function makeTex(H,cx,cn,span,img){
+ const N=span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+ if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
+  const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
+  for(const [id,Rg] of RS){if(!Rg.img)continue;const o=offOf(id);if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
+   g.save();g.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g.closePath();g.clip();
+   g.drawImage(Rg.img,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g.restore()}}
+ const id=g.getImageData(0,0,N,N),p=id.data,M=N+2,hs=new Float32Array(M*M),st=span/N;
+ for(let j=0;j<M;j++)for(let i=0;i<M;i++)hs[j*M+i]=H(cx-span/2+(i-0.5)*st,cn+span/2-(j-0.5)*st);
+ let lo=1e9,hi=-1e9;for(const v of hs){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ const L=[-0.55,0.55,0.63],lz=Math.hypot(...L);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const k=(j+1)*M+(i+1),h=hs[k],dx=(hs[k+1]-hs[k-1])/(2*st),dy=(hs[k-M]-hs[k+M])/(2*st);
+  const nl=Math.hypot(dx,dy,1),sh=Math.max(0,(-dx*L[0]-dy*L[1]+L[2])/(nl*lz));
+  let f=0.42+0.78*sh;
+  const b2=Math.floor(h/2),b10=Math.floor(h/10);
+  if(b10!==Math.floor(hs[k+1]/10)||b10!==Math.floor(hs[k+M]/10))f*=0.55;
+  else if(b2!==Math.floor(hs[k+1]/2)||b2!==Math.floor(hs[k+M]/2))f*=0.8;
+  const o=(j*N+i)*4;
+  if(!img){const t=(h-lo)/Math.max(1,hi-lo);p[o]=112+90*t;p[o+1]=125+70*t;p[o+2]=70+70*t}
+  p[o]=Math.min(255,p[o]*f);p[o+1]=Math.min(255,p[o+1]*f);p[o+2]=Math.min(255,p[o+2]*f);p[o+3]=255}
+ g.putImageData(id,0,0);
+ const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
+}
+function buildTerrain(H,cx,cn,span,ex,img){
+ if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
+ terr=new THREE.Group();
+ const seg=Math.min(560,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
+ let lo=1e9;
+ for(let i=0;i<pa.count;i++){const h=H(pa.getX(i)+cx,pa.getY(i)+cn);pa.setZ(i,h*ex);lo=Math.min(lo,h)}
+ geo.computeVertexNormals();
+ const top=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:makeTex(H,cx,cn,span,img)}));
+ top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
+ // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
+ const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
+ const edges=[[0,1,0],[q*seg,1,0],[0,q,1],[seg,q,1]];
+ for(const [s0,stp] of edges){const v=[];for(let k=0;k<q;k++){const i=s0+k*stp,x=pa.getX(i)+cx,y=pa.getY(i)+cn,z=pa.getZ(i);v.push(x,z,-y,x,base,-y)}
+  const ix=[];for(let k=0;k<seg;k++){const a=k*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();
+  terr.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x6b5a40,side:THREE.DoubleSide})))}
+ const bot=new THREE.Mesh(new THREE.PlaneGeometry(span,span),wall);bot.rotation.x=Math.PI/2;bot.position.set(cx,base,-cn);terr.add(bot);
+ if(img)addObjects(cx,cn,span,ex);
+ scene.add(terr);
+}
+/* trees, rocks and structures placed in the region (from the game's level file), drawn as simple instanced shapes */
+function addObjects(cx,cn,span,ex){ // objects of every loaded region under the terrain patch, shifted into the current frame
+ for(const [id,R] of RS){if(!R.obj)continue;const o=id===MP.rg?{x:0,y:0}:offOf(id);
+  if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
+  const par=new THREE.Group();par.position.set(o.x,0,o.y);terr.add(par);addObjectsOf(R.obj,o.x,o.y,par,cx,cn,span,ex)}}
+function addObjectsOf(O,ox,oy,par,cx,cn,span,ex){
+ const hAt0=hAt,hL=(x,y)=>hAt0(x+ox,y+oy),own=(x,y)=>inHex(x,y);
+ const half=span/2-1,inP=(x,y)=>own(x,y)&&Math.abs(x+ox-cx)<half&&Math.abs(-(y+oy)-cn)<half;
+ const dm=new THREE.Object3D(),col=new THREE.Color(),hash=i=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
+ const inst=(geo,list,place,tint,side)=>{if(!list.length)return;
+  const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:0xffffff,side:side||THREE.FrontSide}),list.length);
+  list.forEach((i,k)=>{place(i);dm.updateMatrix();m.setMatrixAt(k,dm.matrix);tint(i,col);m.setColorAt(k,col)});
+  m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;par.add(m)};
+ const up=g=>{g.translate(0,0.5,0);return g};
+ // trees: [x,y,z,h,r,kind] in decimetres
+ const T=O.trees,tk={1:[],2:[],3:[],6:[]};
+ for(let i=0;i<T.length;i+=6){if(inP(T[i]/10,T[i+1]/10))(tk[T[i+5]]||tk[2]).push(i)}
+ const tg=i=>hL(T[i]/10,T[i+1]/10)*ex,th=i=>T[i+3]/10,tr=i=>Math.max(0.8,T[i+4]/10);
+ const green=(base,i,c)=>c.setHex(base).offsetHSL((hash(i)-0.5)*0.04,0,(hash(i+7)-0.5)*0.12);
+ const trunks=[...tk[1],...tk[2],...tk[6]],dead=new Set(tk[6]);
+ inst(up(new THREE.CylinderGeometry(1,1.3,1,5)),trunks,i=>{const h=th(i),w=Math.max(0.18,tr(i)*0.07);dm.position.set(T[i]/10,tg(i),T[i+1]/10);dm.rotation.set(0,0,0);dm.scale.set(w,dead.has(i)?h:h*0.45,w)},(i,c)=>c.setHex(0x4a3b2a));
+ // conifers: two stacked cones; broadleaf: a lumpy crown of three blobs; shrubs: two blobs
+ const cone=up(new THREE.ConeGeometry(1,1,8)),blob=new THREE.IcosahedronGeometry(1,1),blob0=new THREE.IcosahedronGeometry(1,0);
+ inst(cone,tk[1],i=>{const h=th(i),r=tr(i);dm.position.set(T[i]/10,tg(i)+h*0.12,T[i+1]/10);dm.rotation.set(0,hash(i)*6,0);dm.scale.set(r,h*0.55,r)},(i,c)=>green(0x29452a,i,c));
+ inst(cone,tk[1],i=>{const h=th(i),r=tr(i);dm.position.set(T[i]/10,tg(i)+h*0.45,T[i+1]/10);dm.rotation.set(0,hash(i)*6+1,0);dm.scale.set(r*0.66,h*0.55,r*0.66)},(i,c)=>green(0x335a34,i,c));
+ const lobe=(i,k)=>{const a=hash(i+k*11)*6.28,h=th(i),r=tr(i);return [Math.cos(a)*r*0.45,Math.sin(a)*r*0.45,h*(k?0.5+0.18*k:0.62)]};
+ for(const [k,sz] of [[0,1],[1,0.72],[2,0.6]])
+  inst(blob,tk[2],i=>{const h=th(i),r=tr(i),[ox,oz,oy]=k?lobe(i,k):[0,0,h*0.62];dm.position.set(T[i]/10+ox,tg(i)+oy,T[i+1]/10+oz);dm.rotation.set(hash(i)*0.5,hash(i+k)*6,0);dm.scale.set(r*sz,h*0.36*sz,r*sz)},(i,c)=>green(k?0x5a7a40:0x4c6b37,i+k,c));
+ for(const [k,sz] of [[0,1],[1,0.7]])
+  inst(blob0,tk[3],i=>{const h=th(i),r=tr(i),[ox,oz]=k?lobe(i,k):[0,0];dm.position.set(T[i]/10+ox,tg(i)+h*(k?0.35:0.45),T[i+1]/10+oz);dm.rotation.set(0,hash(i+k)*6,0);dm.scale.set(r*sz,h*0.5*sz,r*sz)},(i,c)=>green(0x617a43,i+k,c));
+ // boxes: [cx,cy,cz,hx,hy,hz,yaw,kind] in decimetres (yaw in degrees); kinds: 4 rock, 5 stone, 7 wood, 8 metal, 9 bridge, 10/11 building
+ const B=O.boxes,bl=[],rk=[],brg=[],roofs=[];
+ for(let i=0;i<B.length;i+=8){if(!inP(B[i]/10,B[i+1]/10))continue;
+  const k=B[i+7],hx=B[i+3]/10,hy=B[i+4]/10,hz=B[i+5]/10;
+  if(k===9){brg.push(i);continue}
+  if(k!==4&&(Math.max(hx,hy)>40&&hz<6||hx*hy>2500))continue; // ground plates, rubble fields and other flat helper meshes
+  if(k===4){rk.push(i);continue}
+  bl.push(i);
+  if((k===10||k===11)&&Math.min(hx,hy)>=1.5&&Math.max(hx,hy)<=22&&hz>=1.2&&hz<=12)roofs.push(i)} // building bodies get a pitched roof
+ const BC={4:0x8d8a7c,5:0xb9b09c,7:0x8a6a46,8:0x5d6166,9:0x9a9182,10:0xc8bea8,11:0x8f6a46};
+ // rocks and cliffs are part of the landform: irregular blobs at their true height, exaggerated like the terrain
+ inst(new THREE.DodecahedronGeometry(1,0),rk,i=>{const hz=B[i+5]/10;
+   dm.position.set(B[i]/10,B[i+2]/10*ex,B[i+1]/10);dm.rotation.set(hash(i)*0.6,-B[i+6]*rad,hash(i+3)*0.6);dm.scale.set(B[i+3]/10*0.85,hz*ex*0.85,B[i+4]/10*0.85)},
+  (i,c)=>c.setHex(BC[4]).offsetHSL(0,0,(hash(i)-0.5)*0.1));
+ // buildings, walls, fences, rails: boxes standing on the ground
+ const base=i=>{const x=B[i]/10,y=B[i+1]/10,cz=B[i+2]/10,hz=B[i+5]/10,g=hL(x,y);return g*ex+Math.max(-hz,Math.min(4,(cz-hz)-g))}; // keep the object's own height above (or into) the ground
+ const box=new THREE.BoxGeometry(2,2,2);
+ inst(box,bl,i=>{const hx=B[i+3]/10,hy=B[i+4]/10,hz=B[i+5]/10;dm.position.set(B[i]/10,base(i)+hz,B[i+1]/10);dm.rotation.set(0,-B[i+6]*rad,0);dm.scale.set(hx,hz,hy)},
+  (i,c)=>c.setHex(BC[B[i+7]]||BC[5]).offsetHSL(0,0,(hash(i)-0.5)*0.08));
+ // pitched roofs: a prism with its ridge along the longer side
+ const roofG=new THREE.BufferGeometry();roofG.setAttribute("position",new THREE.Float32BufferAttribute([
+  -1,0,-1, 1,0,-1, 1,1,0,  -1,0,-1, 1,1,0, -1,1,0,   1,0,1, -1,0,1, -1,1,0,  1,0,1, -1,1,0, 1,1,0,
+  -1,0,1, -1,0,-1, -1,1,0,   1,0,-1, 1,0,1, 1,1,0,  -1,0,-1, -1,0,1, 1,0,1,  -1,0,-1, 1,0,1, 1,0,-1],3));roofG.computeVertexNormals();
+ inst(roofG,roofs,i=>{const hx=B[i+3]/10,hy=B[i+4]/10,hz=B[i+5]/10,L=Math.max(hx,hy),W=Math.min(hx,hy);
+   dm.position.set(B[i]/10,base(i)+2*hz,B[i+1]/10);dm.rotation.set(0,-B[i+6]*rad+(hy>hx?Math.PI/2:0),0);dm.scale.set(L*1.06,Math.min(4.5,W*0.75),W*1.1)},
+  (i,c)=>c.setHex(B[i+7]===11?0x5a4636:0x8c3f30).offsetHSL(0,0,(hash(i)-0.5)*0.1),THREE.DoubleSide);
+ // bridges: deck at its true height plus side railings along the span
+ inst(box,brg,i=>{const hx=B[i+3]/10,hy=B[i+4]/10,hz=B[i+5]/10;dm.position.set(B[i]/10,B[i+2]/10*ex,B[i+1]/10);dm.rotation.set(0,-B[i+6]*rad,0);dm.scale.set(hx,Math.max(0.4,hz),hy)},
+  (i,c)=>c.setHex(BC[9]).offsetHSL(0,0,(hash(i)-0.5)*0.06));
+ for(const s of [-1,1])inst(box,brg.filter(i=>Math.max(B[i+3],B[i+4])>40),i=>{const hx=B[i+3]/10,hy=B[i+4]/10,hz=Math.max(0.4,B[i+5]/10),alongX=hx>=hy;
+   dm.position.set(B[i]/10,B[i+2]/10*ex,B[i+1]/10);dm.rotation.set(0,-B[i+6]*rad,0);dm.translateY(hz+0.45);
+   if(alongX){dm.translateZ(s*(hy-0.12));dm.scale.set(hx,0.45,0.12)}else{dm.translateX(s*(hx-0.12));dm.scale.set(0.12,0.45,hy)}},
+  (i,c)=>c.setHex(0x6f675b));
+}
+/* low-poly stand-ins for each kind of artillery piece, in metres, muzzle toward −z */
+const TM={},TL={},keep=o=>{o.userData.keep=true;return o};
+const topMat=c=>TM[c]||(TM[c]=keep(new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true})));
+const topLine=c=>TL[c]||(TL[c]=keep(new THREE.LineBasicMaterial({color:c,opacity:.95,depthTest:false,transparent:true})));
+let REACH=null; // translucent fill for the reachable ground, painted over the terrain
+const reachMat=()=>REACH||(REACH=keep(new THREE.MeshBasicMaterial({color:0x2b6cd1,transparent:true,opacity:.14,depthTest:false,depthWrite:false,side:THREE.DoubleSide})));
+let UCYL=null,USPH=null; // unit marker geometries, created once THREE is available
+const MAT={};const mat=c=>{if(!MAT[c]){MAT[c]=new THREE.MeshLambertMaterial({color:c});MAT[c].userData.keep=true}return MAT[c]};
+function gunModel(kind,el=45){ // el: barrel elevation in degrees, matched to the drawn arc's launch angle
+ const g=new THREE.Group(),OD=0x4f5d6b,DK=0x2a313a,MT=0x3a3d3f,WH=0x1b1b1b,CN=0x9a958a,SB=0xb59f74,NV=0x6d7378,WD=0x7a5a3a;
+ const box=(w,h,d,c,x,y,z,p=g)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);p.add(m);return m};
+ const cyl=(r1,r2,l,c,x,y,z,ax,p=g,seg=10)=>{const ge=new THREE.CylinderGeometry(r1,r2,l,seg);if(ax==="x")ge.rotateZ(Math.PI/2);if(ax==="z")ge.rotateX(Math.PI/2);
+  const m=new THREE.Mesh(ge,mat(c));m.position.set(x,y,z);p.add(m);return m};
+ const wheel=(x,y,z,r=0.55,w=0.3)=>cyl(r,r,w,WH,x,y,z,"x");
+ const track=(x,len,h=0.8,w=0.6,z=0)=>box(w,h,len,WH,x,h/2,z);
+ const pivot=(y,z,deg,p=g)=>{const q=new THREE.Group();q.position.set(0,y,z);q.rotation.x=deg*rad;p.add(q);return q}; // elevates toward −z
+ const barrel=(p,len,r,c=DK)=>{const ge=new THREE.CylinderGeometry(r*0.85,r,len,10);ge.rotateX(Math.PI/2);ge.translate(0,0,-len/2);const m=new THREE.Mesh(ge,mat(c));p.add(m);return m};
+ const rack=(p,cols,rows,len,r,c=MT)=>{for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){const ge=new THREE.CylinderGeometry(r,r,len,8);ge.rotateX(Math.PI/2);ge.translate((i-(cols-1)/2)*r*2.3,(j-(rows-1)/2)*r*2.3,-len/2+len*0.3);p.add(new THREE.Mesh(ge,mat(c)))}};
+ switch(kind){
+  case "mortar":{cyl(0.45,0.5,0.08,MT,0,0.04,0);const q=pivot(0.1,0.2,el);barrel(q,1.3,0.07,MT);box(0.04,0.8,0.04,MT,0.25,0.4,-0.5);box(0.04,0.8,0.04,MT,-0.25,0.4,-0.5);break}
+  case "house":{box(5,3,5,0xb9ad95,0,1.5,0);const r=new THREE.Mesh(new THREE.ConeGeometry(4,2,4),mat(0x7a3b2e));r.rotation.y=Math.PI/4;r.position.y=4;g.add(r);const q=pivot(3.2,-1,el);barrel(q,1.6,0.1,MT);break}
+  case "fieldgun":{wheel(0.85,0.6,0,0.6);wheel(-0.85,0.6,0,0.6);cyl(0.06,0.06,1.8,DK,0,0.6,0,"x");box(1.8,1.3,0.08,OD,0,1.05,-0.25);
+   const t1=box(0.12,0.12,3,OD,0.35,0.35,1.5);t1.rotation.y=0.12;const t2=box(0.12,0.12,3,OD,-0.35,0.35,1.5);t2.rotation.y=-0.12;
+   box(0.5,0.5,1.4,OD,0,0.95,0.3);const q=pivot(1.05,-0.2,el);barrel(q,3.6,0.09);break}
+  case "emplaced":{const t=new THREE.Mesh(new THREE.TorusGeometry(2.6,0.45,6,18),mat(SB));t.rotation.x=Math.PI/2;t.position.y=0.4;g.add(t);
+   cyl(2.3,2.4,0.3,CN,0,0.15,0);cyl(0.5,0.7,1,OD,0,0.8,0);box(2.2,1.5,0.1,OD,0,1.6,-0.7);box(0.8,0.7,2,OD,0,1.5,0.2);const q=pivot(1.6,-0.3,el);barrel(q,5,0.14);break}
+  case "tank":{track(1.25,6.2);track(-1.25,6.2);box(2.3,1,6,OD,0,1.1,0);box(2.1,1.3,3,OD,0,2.1,0.6);const q=pivot(2.2,-0.9,el);barrel(q,5.5,0.16);break}
+  case "lighttank":{track(0.95,4.6,0.7,0.5);track(-0.95,4.6,0.7,0.5);box(1.8,0.8,4.4,OD,0,0.95,0);cyl(0.8,0.85,0.7,OD,0,1.7,0.3);const q=pivot(1.8,0,el);barrel(q,1.5,0.12,MT);break}
+  case "halftrack":case "rockethalftrack":{wheel(0.95,0.5,-2.2,0.5);wheel(-0.95,0.5,-2.2,0.5);track(0.95,2.6,0.8,0.5,0.9);track(-0.95,2.6,0.8,0.5,0.9);
+   box(2,1.1,5.6,OD,0,1.25,0.1);box(1.9,0.9,1.4,OD,0,2.2,-1.7);
+   if(kind==="halftrack"){const q=pivot(1.9,0.9,el);barrel(q,1.4,0.1,MT)}else{const q=pivot(2.3,1.2,el);rack(q,4,3,2.2,0.12)}break}
+  case "truck":{for(const z of [-2.2,1,2.2]){wheel(1,0.5,z);wheel(-1,0.5,z)}box(2.1,0.5,6,DK,0,0.85,0);box(2,1.5,1.6,OD,0,1.85,-2.2);box(2.1,0.6,3.8,OD,0,1.4,0.9);
+   const q=pivot(1.9,1.6,el);rack(q,4,4,2.6,0.12);break}
+  case "armoredcar":{for(const z of [-1.6,1.6]){wheel(1.05,0.55,z,0.55);wheel(-1.05,0.55,z,0.55)}box(2.2,1.3,5,OD,0,1.35,0);const q=pivot(2.1,0.6,el);rack(q,3,3,2.2,0.12);break}
+  case "tankette":{track(0.85,3.6,0.7,0.45);track(-0.85,3.6,0.7,0.45);box(1.6,0.8,3.4,OD,0,0.95,0);const q=pivot(1.4,0.4,el);rack(q,3,3,2,0.12);break}
+  case "rocketfield":{wheel(1,0.6,0.3,0.6);wheel(-1,0.6,0.3,0.6);cyl(0.06,0.06,2,DK,0,0.6,0.3,"x");box(0.12,0.12,3,OD,0.3,0.3,1.8);box(0.12,0.12,3,OD,-0.3,0.3,1.8);const q=pivot(1.1,0.2,el);rack(q,4,4,2.4,0.13);break}
+  case "rocketempl":{cyl(2.4,2.6,0.6,CN,0,0.3,0);const t=new THREE.Mesh(new THREE.TorusGeometry(2.6,0.4,6,18),mat(SB));t.rotation.x=Math.PI/2;t.position.y=0.6;g.add(t);
+   box(1.6,1,1.6,OD,0,1.1,0);const q=pivot(1.8,0,el);rack(q,5,4,2.8,0.13);break}
+  case "gunboat":{const h=box(3,1.2,11,NV,0,0.6,0);box(2.2,1.6,2.5,NV,0,1.9,1.8);const bw=new THREE.Mesh(new THREE.ConeGeometry(1.5,3,4),mat(NV));bw.rotation.x=-Math.PI/2;bw.rotation.y=Math.PI/4;bw.position.set(0,0.6,-6.9);bw.scale.set(1,1,0.4);g.add(bw);
+   const q=pivot(1.4,-2.8,el);barrel(q,1.5,0.12,MT);break}
+  case "ship":{box(7,3,34,NV,0,1.5,0);const bw=new THREE.Mesh(new THREE.ConeGeometry(3.5,8,4),mat(NV));bw.rotation.x=-Math.PI/2;bw.rotation.y=Math.PI/4;bw.position.set(0,1.5,-21);bw.scale.set(1,1,0.42);g.add(bw);
+   box(4,4,7,NV,0,5,3);cyl(0.7,0.9,4,0x555a5e,0,8,5);cyl(1.8,2,1.2,0x5d6266,0,3.6,-9);const q=pivot(3.9,-9.8,el);barrel(q,7,0.2);break}
+  case "sub":{const hu=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,26,14),mat(0x3f4448));hu.rotation.x=Math.PI/2;hu.position.y=0.9;g.add(hu);
+   box(1.6,2.6,5,0x3f4448,0,3,1.5);cyl(0.9,1,0.6,0x4a4f53,0,2.8,-6);const q=pivot(3,-6.6,el);barrel(q,4,0.14);break}
+  case "intel":{box(5,2.4,5,0x9a958a,0,1.2,0);box(3.4,3,3.4,0x7f7b72,0,3.9,0);cyl(0.3,0.4,4,0x555a5e,0,7.4,0);const q=pivot(9.2,0,el>30?el-30:el);const d=new THREE.Mesh(new THREE.SphereGeometry(2.4,14,8,0,Math.PI*2,0,Math.PI/2.6),mat(0xc8c4ba));d.rotation.x=-Math.PI/2;q.add(d);break}
+  case "fortgun":{cyl(5,5.6,2.2,CN,0,1.1,0,null,g,16);cyl(3.2,3.6,1.6,0x7f7b72,0,3,0,null,g,16);box(3.4,3,5,0x6b6a60,0,4.8,0.6);const q=pivot(5.2,-1.4,el);barrel(q,16,0.45,0x3b3d36);break}
+  default:{box(2,1.5,3,OD,0,0.75,0);const q=pivot(1.4,-0.5,el);barrel(q,3,0.1)}
+ }
+ return g;
+}
+function build(){
+ if(!UCYL){UCYL=keep(new THREE.CylinderGeometry(1,1,1,8).translate(0,0.5,0));USPH=keep(new THREE.SphereGeometry(1,12,8))}
+ if(grp){scene.remove(grp);grp.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();o.material&&!o.material.userData.keep&&o.material.dispose()})}
+ tags.forEach(t=>t.el.remove());tags=[];grp=null;shell=null;
+ if(!S){if(terr){scene.remove(terr);terr=null;terrKey=""}if(gunObj){ovl.remove(gunObj);gunObj=null}return}
+ grp=new THREE.Group();scene.add(grp);
+ const ex=+$("ex").value,{G,T,A,hG,hT,hS}=S,isMap=mode==="map";
+ const pts=isMap?[{e:G.e,n:G.n,h:hG},{e:T.e,n:T.n,h:hT}]:[{e:0,n:0,h:hS},{e:G.e,n:G.n,h:hG},{e:T.e,n:T.n,h:hT}];
+ const rawCx=pts.reduce((s,p)=>s+p.e,0)/pts.length,rawCn=pts.reduce((s,p)=>s+p.n,0)/pts.length;
+ const span0=Math.max(isMap?260:140,...pts.map(p=>Math.hypot(p.e-rawCx,p.n-rawCn)))*(isMap?2.3:2.6);
+ const span=Math.ceil(span0/50)*50,cx=Math.round(rawCx/25)*25,cn=Math.round(rawCn/25)*25; // snap so small edits don't rebuild the terrain
+ const sig=Math.max(25,span*0.09);
+ const H=isMap?(e,n)=>hAt(e,-n):(e,n)=>procH(e,n,pts,sig);
+ // terrain patch: in map mode it is anchored on the gun and covers the weapon's whole reach,
+ // so moving the target never rebuilds it; while a marker is being dragged it is never rebuilt
+ let tcx=cx,tcn=cn,tspan=span;
+ if(isMap){const reach=Math.max(S.w.mx*1.25+60,Math.hypot(T.e-G.e,T.n-G.n)+80);
+  tspan=Math.min(2400,Math.ceil(reach*2/100)*100);tcx=Math.round(G.e/50)*50;tcn=Math.round(G.n/50)*50}
+ const key=[mode,isMap?(REG&&REG.id+REG.step+!!REG.obj+RSGEN):pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|");
+ if(key!==terrKey&&!(isDragging&&terr)){buildTerrain(H,tcx,tcn,tspan,ex,isMap&&REG?REG.img:null);terrKey=key}
+ const v=(e,h,n)=>new THREE.Vector3(e,h*ex,-n),sc=Math.max(1,span/260);
+ if(!isMap){const sp=new THREE.Mesh(new THREE.ConeGeometry(2.5*sc,7*sc,12),new THREE.MeshLambertMaterial({color:"#2b4c7e"}));
+  sp.position.copy(v(0,hS,0)).y+=3.5*sc;grp.add(sp);tags.push({el:tag("Spotter"),p:v(0,hS,0).setY(hS*ex+8*sc)})}
+ const gkey=S.w.m+"|"+Math.round(S.th/rad);
+ if(!gunObj||gunObj.userData.key!==gkey){ // build the model only when the weapon or elevation changes
+  if(gunObj){ovl.remove(gunObj);gunObj.traverse(o=>o.geometry&&o.geometry.dispose())}
+  gunObj=gunModel(S.w.m,S.th/rad);gunObj.userData.key=gkey;const gsz=new THREE.Box3().setFromObject(gunObj).getSize(new THREE.Vector3());gunObj.userData.len=Math.max(gsz.x,gsz.z);ovl.add(gunObj)}
+ const gun=gunObj,glen=gun.userData.len;
+ gun.scale.setScalar(Math.max(1,7*sc/glen)); // small pieces grow to stay visible; ships and forts keep their real size
+ gun.position.copy(v(G.e,hG,G.n));gun.rotation.y=-S.az*rad;
+ focusPts={g:gun.position.clone(),t:v(T.e,hT,T.n),az:S.az,size:glen*gun.scale.x,sc};fxScale=sc;$("fireBtn").textContent=S.w.s>1?`Fire ×${S.w.s}`:"Fire";$("fireBtn").hidden=S.w.c==="Intelligence";
+ // invisible, generous grab handles for dragging gun and target in 3D (map mode)
+ handles=[];
+ if(isMap)for(const [k,p,h] of [["g",G,hG],["t",T,hT]]){const m=new THREE.Mesh(new THREE.SphereGeometry(7*sc,12,8),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+  m.position.copy(v(p.e,h,p.n)).y+=3*sc;m.userData.k=k;grp.add(m);handles.push(m)}
+ tags.push({el:tag((S.self?"Gun + spotter":"Gun")+` ${hG.toFixed(1)} m`),p:v(G.e,hG,G.n).setY(hG*ex+10*sc)});
+ // markers stand on the ground as poles and draw on top of the terrain, so hills never swallow them
+ const onTop=(o,ord=5)=>{o.renderOrder=ord;o.traverse(c=>{if(c.material){c.material.depthTest=false;c.material.transparent=true}});return o};
+ const pole=(p,h,col,len)=>{const g=new THREE.Group(),m=topMat(col);
+  const s=new THREE.Mesh(UCYL,m);s.scale.set(.45*sc,len,.45*sc);g.add(s);
+  const k=new THREE.Mesh(USPH,m);k.scale.setScalar(1.3*sc);k.position.y=len;g.add(k);
+  g.position.copy(v(p.e,h,p.n));return g};
+ const drape=(ce,cn2,r,col)=>{const pts=[];for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,e=ce+Math.cos(a)*r,n=cn2+Math.sin(a)*r;pts.push(v(e,H(e,n),n).add(new THREE.Vector3(0,0.6,0)))}
+  return onTop(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),topLine(col)),4)};
+ grp.add(drape(T.e,T.n,Math.max(1.5,S.disp),0xb8291a));          // dispersion ring
+ grp.add(drape(T.e,T.n,1.6*sc,0xb8291a));                         // ground ring under the target pole
+ grp.add(onTop(pole(T,hT,0xb8291a,12*sc),6));
+ tags.push({el:tag(`Target ${hT.toFixed(1)} m`,"t"),p:v(T.e,hT,T.n).setY(hT*ex+15*sc)});
+ if(S.drift>=0.5){const ah=H(A.e,A.n);
+  grp.add(drape(A.e,A.n,1.6*sc,0x2b4c7e));grp.add(onTop(pole(A,ah,0x2b4c7e,9*sc),6));
+  tags.push({el:tag("Aim point"),p:v(A.e,ah,A.n).setY(ah*ex+12*sc)});
+  grp.add(onTop(new THREE.ArrowHelper(new THREE.Vector3(S.D.e,0,-S.D.n).normalize(),v(A.e,ah,A.n).setY(ah*ex+5*sc),Math.max(4,S.drift),0x2b4c7e,4*sc,3*sc),6))}
+ if(isMap)for(const o of MP.imp){const p={e:o.x,n:-o.y};grp.add(onTop(pole(p,hAt(o.x,o.y),0xf0a030,5*sc),6))}
+ if(isMap)for(const c of regionGuns()){const p={e:c.x,n:-c.y};if(Math.abs(p.e-tcx)>tspan/2||Math.abs(p.n-tcn)>tspan/2)continue;
+  const col=c.t==="C"?0x8a4fbf:0x5b6b7d;grp.add(onTop(pole(p,hAt(c.x,c.y),col,10*sc),6));tags.push({el:tag(c.t==="C"?"Coastal gun":"AA gun"),p:v(p.e,hAt(c.x,c.y),p.n).setY(hAt(c.x,c.y)*ex+13*sc)});
+  if(c.t==="C")grp.add(drape(p.e,p.n,CG_RANGE,0x8a4fbf))}
+ // reach: the ground the gun can hit (dial between min and max range), same envelope as the 2D map, draped on the terrain
+ if(isMap&&ENV&&ENV.rays){const pos=[],da=Math.PI/ENV.NR*1.02,G0=ENV.G,P=(a,r)=>{const e=G0.e+Math.sin(a)*r,n=G0.n+Math.cos(a)*r;return [e,H(e,n)*ex+0.8,-n]};
+  const stepR=Math.max(5,S.w.mx/45),half=tspan/2-1,inP=p=>Math.abs(p[0]-tcx)<half&&Math.abs(-p[2]-tcn)<half; // stay on the terrain block
+  ENV.rays.forEach((segs,k)=>{const a=k/ENV.NR*2*Math.PI;for(const [r0,r1] of segs){const n=Math.max(1,Math.ceil((r1-r0)/stepR));
+   for(let s=0;s<n;s++){const ra=r0+(r1-r0)*s/n,rb=r0+(r1-r0)*(s+1)/n,p1=P(a-da,ra),p2=P(a+da,ra),p3=P(a+da,rb),p4=P(a-da,rb);if(inP(p1)&&inP(p2)&&inP(p3)&&inP(p4))pos.push(...p1,...p2,...p3,...p1,...p3,...p4)}}});
+  if(pos.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));const m=new THREE.Mesh(g,reachMat());m.renderOrder=2;grp.add(m)}
+  // outlines: nearest reachable point (min range) and farthest (max range) on each bearing
+  const inner=[],outer=[];ENV.rays.forEach((segs,k)=>{if(!segs.length)return;const a=k/ENV.NR*2*Math.PI,pi=P(a,segs[0][0]),po=P(a,segs[segs.length-1][1]);
+   if(inP(pi))inner.push(new THREE.Vector3(...pi));if(inP(po))outer.push(new THREE.Vector3(...po))});
+  for(const L of [inner,outer])if(L.length>2){L.push(L[0].clone());const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(L),topLine(0x2b6cd1));ln.renderOrder=3;grp.add(ln)}}
+ else if(!isMap){for(const r of [S.w.mn,S.w.mx])if(r>0)grp.add(drape(G.e,G.n,r,0x2b6cd1))} // spotter mode: plain min/max circles
+ // arcs. Corrected: gun → target, drifting with the wind, landing at the target's height.
+ // Dashed: the same gun dialled at the flat distance; it ends where that arc meets the real terrain.
+ const dA=S.d,arc=[],flat=[],N=120;
+ const hor=(x)=>{const f=x/dA;return {e:G.e+(A.e-G.e)*f+S.D.e*f,n:G.n+(A.n-G.n)*f+S.D.n*f}};
+ const listen=S.w.c==="Intelligence";
+ if(isFinite(S.R)&&dA>0&&!listen){
+  for(let i=0;i<=N;i++){const x=dA*i/N,p=hor(x);
+   const y=S.hc?hG+x*S.tn*(1-x/S.Rh):hG+x*S.tn*(1-x/dA)+(hT-hG)*x/dA; // without height correction: land on the target's ground
+   arc.push(v(p.e,y,p.n))}
+  grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arc),new THREE.LineBasicMaterial({color:0xb8291a})))}
+ if(dA>0&&S.hc&&Math.abs(S.dh)>0.5){
+  const top=dA/2,stp=dA/N;let prev=null;
+  for(let x=0;x<=dA*2.5;x+=stp){const p=hor(x),y=hG+x*S.tn*(1-x/dA),g=H(p.e,p.n);
+   if(x>top&&y<=g){ // crossed the ground: interpolate the exact touchdown
+    if(prev){const t=(prev.y-prev.g)/((prev.y-prev.g)-(y-g)),xe=prev.x+(x-prev.x)*t,pe=hor(xe);flat.push(v(pe.e,hG+xe*S.tn*(1-xe/dA),pe.n))}
+    break}
+   flat.push(v(p.e,y,p.n));prev={x,y,g}}
+  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(flat),new THREE.LineDashedMaterial({color:0x222222,dashSize:3*sc,gapSize:2*sc}));l.computeLineDistances();grp.add(l);
+  if(flat.length>1)tags.push({el:tag("Flat dial lands here"),p:flat[flat.length-1].clone().add(new THREE.Vector3(0,5*sc,0))})}
+ bk3D();
+ const apex=Math.max(hG,hT)+(listen?0:dA*S.tn/4);
+ const moved=Math.hypot(ctl.target.x-cx,-ctl.target.z-cn)>span*0.45;
+ if(!isDragging&&(lastSpan===0||moved||Math.abs(span-lastSpan)/lastSpan>0.3))fit(cx,cn,span,((hG+hT)/2+apex)/2*ex);
+}
+function fit(cx,cn,span,cy){lastSpan=span;const r=span*0.62;
+ ctl.target.set(cx,cy,-cn);cam.position.set(cx+r*0.55,cy+r*0.8,-cn+r*0.95);cam.near=1;cam.far=span*12;cam.updateProjectionMatrix();ctl.update()}
+function size3(){const w=fig.clientWidth,h=fig.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+/* ---------- fire: animate a salvo landing at random inside the dispersion circle ---------- */
+let fx=[],fxG=null,fxScale=1;const BURSTS=[];
+function fire(){
+ if(!S||!scene||!isFinite(S.R)||S.w.c==="Intelligence")return;
+ const ex=+$("ex").value,w=S.w,n=w.s||1,rocket=/rocket/.test(w.c),{G,T,hG}=S,isMap=mode==="map",now=performance.now(),sc=fxScale;
+ const th=(rocket?60:S.th/rad)*rad,tn=Math.tan(th),disp=Math.max(1,S.disp);
+ for(let k=0;k<n;k++){
+  const rr=disp*Math.sqrt(Math.random()),aa=Math.random()*2*Math.PI,I={e:T.e+Math.cos(aa)*rr,n:T.n+Math.sin(aa)*rr};
+  const hI=isMap?hAt(I.e,-I.n):S.hT,d=Math.hypot(I.e-G.e,I.n-G.n),N=80,pts=[];
+  for(let i=0;i<=N;i++){const f=i/N,x=d*f,y=hG+1.5+x*tn*(1-f)+(hI-hG-1.5)*f;pts.push(new THREE.Vector3(G.e+(I.e-G.e)*f,y*ex,-(G.n+(I.n-G.n)*f)))}
+  const body=rocket?new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,2.4,6).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0x2a2d30}))
+                   :new THREE.Mesh(new THREE.SphereGeometry(.45,8,6),new THREE.MeshBasicMaterial({color:0x1d1d1d}));
+  body.scale.setScalar(Math.max(1,sc*(rocket?1.2:1.6)));body.visible=false;
+  if(rocket){const fl=new THREE.Mesh(new THREE.SphereGeometry(.35,8,6),new THREE.MeshBasicMaterial({color:0xffb347}));fl.position.z=1.4;body.add(fl)}
+  const tg=new THREE.BufferGeometry().setFromPoints(pts);tg.setDrawRange(0,0);
+  const trail=new THREE.Line(tg,new THREE.LineBasicMaterial({color:rocket?0xd8d8d0:0x9a9a9a,transparent:true,opacity:.85}));
+  fxG.add(body,trail);
+  fx.push({pts,body,trail,t0:now+k*(rocket?160:450)+Math.random()*60,dur:(rocket?900:700)+d*(rocket?7:5),I,hI,ex,sc,state:0})}
+}
+function stepFx(now){
+ if(!fx.length)return;
+ for(const p of fx){
+  if(p.state===0){if(now<p.t0)continue;p.state=1;p.body.visible=true}
+  if(p.state===1){const f=Math.min(1,(now-p.t0)/p.dur),i=Math.min(p.pts.length-2,Math.floor(f*(p.pts.length-1)));
+   p.body.position.copy(p.pts[i]).lerp(p.pts[i+1],f*(p.pts.length-1)-i);p.body.lookAt(p.pts[i+1]);p.body.rotateY(Math.PI);
+   p.trail.geometry.setDrawRange(0,i+2);
+   if(f>=1){p.state=2;p.tb=now;fxG.remove(p.body);p.body.geometry.dispose();
+    // burst: flash + smoke ball at the impact, and a mark on the 2D map
+    const pos=new THREE.Vector3(p.I.e,p.hI*p.ex,-p.I.n),s=Math.max(1,p.sc);
+    p.flash=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true}));p.flash.position.copy(pos);
+    p.smoke=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshLambertMaterial({color:0x5a5650,transparent:true}));p.smoke.position.copy(pos);
+    fxG.add(p.flash,p.smoke);BURSTS.push({x:p.I.e,y:-p.I.n,t:Date.now()});bkImpact(p.I.e,-p.I.n);draw()}}
+  if(p.state===2){const a=(now-p.tb)/1800,s=Math.max(1,p.sc);
+   p.flash.scale.setScalar(s*(2+a*10));p.flash.material.opacity=Math.max(0,1-a*3);
+   p.smoke.scale.setScalar(s*(1.5+a*6));p.smoke.position.y+=0.04*s;p.smoke.material.opacity=Math.max(0,.75-a*0.75);
+   p.trail.material.opacity=Math.max(0,.85-a*0.6);
+   if(a>=1.4){p.state=3;for(const o of [p.flash,p.smoke,p.trail]){fxG.remove(o);o.geometry.dispose();o.material.dispose()}}}}
+ fx=fx.filter(p=>p.state<3);
+}
+function loop(t){
+ requestAnimationFrame(loop);
+ stepFx(performance.now());ctl.update();ren.clear();ren.render(scene,cam);ren.clearDepth();ren.render(ovl,cam);
+ const w=fig.clientWidth,h=fig.clientHeight,q=new THREE.Vector3();
+ for(const tg of tags){q.copy(tg.p).project(cam);const vis=q.z<1&&Math.abs(q.x)<1.1&&Math.abs(q.y)<1.1;
+  tg.el.style.display=vis?"":"none";tg.el.style.left=((q.x+1)/2*w)+"px";tg.el.style.top=((1-q.y)/2*h)+"px"}
+}
+try{
+ if(!window.THREE||!THREE.OrbitControls)throw 0;
+ scene=new THREE.Scene();scene.background=new THREE.Color("#c3ccd6");scene.fog=new THREE.Fog("#c3ccd6",900,5000);
+ cam=new THREE.PerspectiveCamera(42,1,1,8000);
+ ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(2,devicePixelRatio));fig.prepend(ren.domElement);
+ ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.49;
+ fxG=new THREE.Group();scene.add(fxG);$("fireBtn").addEventListener("click",fire);
+ setInterval(()=>{if(BURSTS.length){const c=Date.now()-12000;while(BURSTS.length&&BURSTS[0].t<c)BURSTS.shift();draw()}},400);
+ ren.autoClear=false;ovl=new THREE.Scene();
+ ovl.add(new THREE.HemisphereLight(0xffffff,0x5a5a48,0.85));const osun=new THREE.DirectionalLight(0xffffff,0.55);osun.position.set(-300,500,-300);ovl.add(osun);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x5a5a48,0.85));
+ const sun=new THREE.DirectionalLight(0xffffff,0.45);sun.position.set(-300,500,-300);scene.add(sun);
+ const ro3=new ResizeObserver(size3);ro3.observe(fig);size3();
+ // drag gun/target in 3D: grab a handle, slide it over the terrain surface
+ const rc=new THREE.Raycaster(),ndc=new THREE.Vector2();let d3=null,d3off={x:0,y:0},d3plane=null;
+ const pick=(e,objs)=>{const r=ren.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);rc.setFromCamera(ndc,cam);return rc.intersectObjects(objs,false)[0]};
+ ren.domElement.addEventListener("pointerdown",e=>{if(mode!=="map"||!handles.length)return;const h=pick(e,handles);
+  if(h){d3=h.object.userData.k;gunDrag=d3==="g";isDragging=true;ctl.enabled=false;
+   // drag on a level plane at the marker's ground height (smooth over ridges), keeping the grab offset
+   d3plane=new THREE.Plane(new THREE.Vector3(0,1,0),-hAt(MP[d3].x,MP[d3].y)*(+$("ex").value));
+   const g0=new THREE.Vector3();rc.ray.intersectPlane(d3plane,g0);
+   d3off={x:MP[d3].x-g0.x,y:MP[d3].y-g0.z};try{ren.domElement.setPointerCapture(e.pointerId)}catch(_){}ren.domElement.style.cursor="grabbing";e.stopPropagation()}},true);
+ ren.domElement.addEventListener("pointermove",e=>{
+  if(d3){pick(e,[]);const p=new THREE.Vector3();if(rc.ray.intersectPlane(d3plane,p)){MP[d3]={x:p.x+d3off.x,y:p.z+d3off.y};showSoon()}return}
+  if(mode==="map"&&handles.length)ren.domElement.style.cursor=pick(e,handles)?"grab":"";});
+ ren.domElement.addEventListener("pointerup",()=>{if(d3){d3=null;gunDrag=false;isDragging=false;ctl.enabled=true;ren.domElement.style.cursor="";envKey="";show()}});
+ $("ex").addEventListener("change",()=>{lastSpan=0;build()});
+ $("rv").addEventListener("click",()=>{lastSpan=0;build()});
+ // close-up: look at the gun from behind and above, or at the target from the gun's side
+ const focus=k=>{if(!focusPts)return;const p=focusPts[k],d=k==="g"?Math.max(10,focusPts.size*1.7):Math.max(40,focusPts.sc*30),a=focusPts.az*rad,back=k==="g"?1:-1;
+  // three-quarter view: behind and to the right of the line of fire (for the target: from the gun's side)
+  const bx=-Math.sin(a)*back,bz=Math.cos(a)*back,rx=Math.cos(a),rz=Math.sin(a);
+  ctl.target.copy(p);cam.position.set(p.x+(bx*0.75+rx*0.65)*d,p.y+d*0.5,p.z+(bz*0.75+rz*0.65)*d);ctl.update()};
+ $("fg").addEventListener("click",()=>focus("g"));$("ft").addEventListener("click",()=>focus("t"));
+ requestAnimationFrame(loop);
+}catch(e){scene=null;const p=document.createElement("p");p.style.cssText="padding:20px;margin:0";p.textContent="The 3D view couldn't start (WebGL may be off). The calculator still works.";fig.prepend(p)}
+setTool("");$("cgBtn").setAttribute("aria-pressed",cgOn);$("heBtn").setAttribute("aria-pressed",heOn);setMode(mode);try{localStorage.removeItem("fhMeme")}catch(e){}
+}
+</script>
+</body>
+</html>
