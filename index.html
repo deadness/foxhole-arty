@@ -173,7 +173,9 @@ body:not(.bkopen) .out>.bk{display:none}
 [hidden]{display:none!important}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
 @media(max-width:600px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res button{grid-column:1/-1}}
-.windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000}
+.windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000;cursor:zoom-in}
+.vbox{position:fixed;inset:0;z-index:40;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:zoom-out}
+.vbox video{width:min(92vw,calc(84vh*16/9));height:auto;border-radius:8px;box-shadow:0 10px 40px #000a}.vbox p{color:#cfd8e3;font-size:14px;margin:0}
 </style>
 </head>
 <body>
@@ -240,7 +242,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="seg" role="group" aria-label="Wind sock rings" style="margin-top:8px">
 <button type="button" data-ws="0" title="No wind">0</button><button type="button" data-ws="1" title="Slow flutter, flag barely moving">1</button><button type="button" data-ws="2" title="Gentle flutter, light movement">2</button><button type="button" data-ws="3" title="Steady flutter, moderate pace">3</button><button type="button" data-ws="4" title="Fast flutter, flag snapping">4</button><button type="button" data-ws="5" title="Violent flutter, flag straining">5</button>
 </div>
-<details class="windref" open><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" autoplay loop muted playsinline preload="metadata" aria-label="Flags at wind levels 1 to 5"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
+<details class="windref" open><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" autoplay loop muted playsinline preload="metadata" aria-label="Flags at wind levels 1 to 5" title="Click to enlarge"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
 <p class="hint" id="wsHint">Five levels by how fast flags flutter: 1 slow, 2 gentle, 3 steady, 4 fast, 5 violent. Direction is where flags and the wind sock point.</p>
 <label style="margin-top:8px">Wind model<select id="wm"><option value="range">Grows with range (current wiki)</option><option value="flat">Fixed offset (older guides)</option></select></label>
 <div class="cal" id="cal" data-m="map"></div>
@@ -1358,6 +1360,14 @@ document.addEventListener("keydown",e=>{
  if(fn){e.preventDefault();fn()}});
 setTool("");$("cgBtn").setAttribute("aria-pressed",cgOn);$("heBtn").setAttribute("aria-pressed",heOn);setMode(mode);setView(view3);try{localStorage.removeItem("fhMeme")}catch(e){}
 }
+</script>
+<script>
+(()=>{const v=document.querySelector(".windref video");if(!v)return;let box=null;
+ const close=()=>{if(box){box.remove();box=null}};
+ v.addEventListener("click",()=>{if(box)return;box=document.createElement("div");box.className="vbox";box.setAttribute("role","dialog");box.setAttribute("aria-label","Wind levels, enlarged");
+  const big=document.createElement("video");big.src=v.currentSrc||v.src;big.autoplay=big.loop=big.muted=big.playsInline=true;
+  const p=document.createElement("p");p.textContent="Levels 1–5 · click anywhere or press Esc to close";box.append(big,p);box.addEventListener("click",close);document.body.append(box)});
+ document.addEventListener("keydown",e=>{if(box&&e.key==="Escape"){e.stopPropagation();close()}},true)})();
 </script>
 </body>
 </html>
