@@ -133,7 +133,7 @@ button:hover{background:var(--ink);color:var(--bg)}
 /* single-screen app: side panel + one big view (2D or 3D), the other as a small preview */
 body{overflow:hidden;height:100vh}
 .wrap{position:fixed;inset:0;display:block;max-width:none;margin:0;padding:0}
-#f.panel{position:absolute;left:0;top:0;bottom:0;width:330px;overflow-y:auto;border-radius:0;z-index:8;transition:transform .2s;box-shadow:none;border-right:1px solid #ffffff22;padding:12px 16px}
+#f.panel{position:absolute;left:0;top:0;bottom:0;align-self:stretch;height:auto;width:330px;overflow-y:auto;border-radius:0;z-index:8;transition:transform .2s;box-shadow:none;border-right:1px solid #ffffff22;padding:12px 16px}
 body.nopanel #f.panel{transform:translateX(-101%)}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .brand h1{font-size:24px;line-height:1.1}
@@ -173,6 +173,7 @@ body:not(.bkopen) .out>.bk{display:none}
 [hidden]{display:none!important}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
 @media(max-width:600px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res button{grid-column:1/-1}}
+.windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000}
 </style>
 </head>
 <body>
@@ -239,6 +240,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="seg" role="group" aria-label="Wind sock rings" style="margin-top:8px">
 <button type="button" data-ws="0" title="No wind">0</button><button type="button" data-ws="1" title="Slow flutter, flag barely moving">1</button><button type="button" data-ws="2" title="Gentle flutter, light movement">2</button><button type="button" data-ws="3" title="Steady flutter, moderate pace">3</button><button type="button" data-ws="4" title="Fast flutter, flag snapping">4</button><button type="button" data-ws="5" title="Violent flutter, flag straining">5</button>
 </div>
+<details class="windref" open><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" autoplay loop muted playsinline preload="metadata" aria-label="Flags at wind levels 1 to 5"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
 <p class="hint" id="wsHint">Five levels by how fast flags flutter: 1 slow, 2 gentle, 3 steady, 4 fast, 5 violent. Direction is where flags and the wind sock point.</p>
 <label style="margin-top:8px">Wind model<select id="wm"><option value="range">Grows with range (current wiki)</option><option value="flat">Fixed offset (older guides)</option></select></label>
 <div class="cal" id="cal" data-m="map"></div>
