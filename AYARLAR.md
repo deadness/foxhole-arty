@@ -52,6 +52,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 | Tarih | Not |
 |---|---|
 | 2026-12-16 | Orijinal ayarlara dönüldükten sonra: **düz zeminde isabetli** (roketle, rüzgar seviyesi düşükken). Yüksek rüzgarda ve yükselti farkı olan bir yerde henüz test edilmedi; sonuç gelince buraya eklenecek. |
+| 2026-12-16 | Clahstra, The Vault yanı, Skycaller (rüzgar 30 ayarıyla), rüzgar 2,5 seviye 229° yönüne, atış yönü 201,7°. Videodan ölçüm (ölçek: relic–yol arası 25 m, ~20 px/m; görüntü güney yukarıda): ölçülebilen 5 düşüş menzilde ortalama +5 m (doğru sayılır), yanda ortalama ~45 m **doğuya** (rüzgarın tersi tarafa, dağa doğru). Yan rüzgar fazla düzeltilmiş. Hedefin yeri ekran görüntüsünden ±15–20 m tahmin edildi; 17 roketin 5'i ölçüldü. |
 
 ## Geri dönmek için
 
