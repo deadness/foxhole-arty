@@ -1,0 +1,59 @@
+# Orijinal ayarlar
+
+Sahada kalibrasyona başlamadan önceki hesap ayarları. Kodun tamamı git'te
+`orijinal-ayarlar` etiketiyle saklı (commit 519de80).
+
+## Silah değerleri
+
+Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta menzille orantılı küçülür.
+
+| Silah | Menzil (m) | Saçılma (m) | Rüzgar / seviye (m) |
+|---|---|---|---|
+| Cremari Mortar | 45–80 | 5.5–12 | 10 |
+| HH-d “Peltast” mortar half-track | 45–80 | 2.5–9.45 | 10 |
+| Devitt-Caine Mk. IV MMR | 45–80 | 2.5–9.45 | 10 |
+| Type C “Charon” gunboat | 75–100 | 2.5–14.5 | 10 |
+| 74b-1 Ronan Gunship | 75–100 | 2.5–14.5 | 10 |
+| Emplacement House mortar | 10–100 | 0 | 10 |
+| 120-68 “Koronides” Field Gun | 100–250 | 22.5–30 | 12 |
+| Huber Lariat 120mm | 100–300 | 25–35 | 15 |
+| AC-b “Trident” (submarine) | 100–225 | 2.5–8.5 | 12 |
+| Naval 120mm | 100–200 | 2.5–8.5 | 12 |
+| Huber Exalt 150mm | 100–300 | 25–35 | 22 |
+| Lance-46 “Sarissa” | 120–250 | 25–35 | 20 |
+| Flood Mk. IX Stain | 120–250 | 25–35 | 20 |
+| 50-500 “Thunderbolt” Cannon | 200–350 | 32.5–40 | 26 |
+| Naval 150mm | 100–225 | 2.5–8.5 | 22 |
+| Tempest Cannon RA-2 | 350–500 | 50 | 25 |
+| Storm Cannon | 400–1000 | 50 | 40 |
+| DAE 3b-2 “Hades' Net” | 300–575 | 35–52 | 35 |
+| R-17 “Retiarius” Skirmisher | 375–500 | 37.5–51 | 30 |
+| O'Brien V.200 Squire | 375–500 | 39–51 | 30 |
+| Niska-Rycker Mk. IX Skycaller | 275–350 | 37.5–60 | 30 |
+| T13 “Deioneus” Rocket Battery | 350–400 | 41.5–57.5 | 30 |
+| Rycker 4/3-F Wasp Nest | 375–450 | 37.5–60 | 30 |
+
+## Genel ayarlar
+
+- Rüzgar modeli: **Grows with range** (sapma menzille büyür)
+- Yükseklik düzeltmesi: **açık**, varsayılan mermi açısı **45°**
+- Ek menzil düzeltmesi: **0 m**
+
+## Sonradan yapılan değişiklikler
+
+| Tarih | Değişiklik | Sebep |
+|---|---|---|
+| 2026-12-16 | Skycaller rüzgar 30 → 15 m | 3. seviye rüzgarda 4 roketlik volley, 73 m'lik rüzgar düzeltmesine rağmen ~35 m kısa düştü |
+
+## Geri dönmek için
+
+Sadece bir değeri geri almak: sitede sol paneldeki **Drift per wind level** kutusuna
+yukarıdaki tablodaki sayıyı yaz.
+
+Sitenin tamamını bu hale döndürmek (repo klasöründe):
+
+```
+git checkout orijinal-ayarlar -- index.html
+git commit -m "Orijinal ayarlara dön"
+git push
+```
