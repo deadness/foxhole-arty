@@ -86,8 +86,6 @@ button:hover{background:var(--ink);color:var(--bg)}
 .cmp-ticks line{stroke:#8fa6bf;stroke-width:1.5}.cmp-arrow{fill:#7fb2ff;stroke:#0b1622;stroke-width:1.5}.cmp-hub{fill:#eef3f9}
 @media(max-width:360px){.windrow{grid-template-columns:1fr}}
 .hintmap{background:#eef3f9e6;color:#101a26;font-size:14px;font-weight:600;padding:8px 10px;border-radius:6px}
-.regbtn{width:100%;min-height:52px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:#00000030;border:1px solid #ffffff40;color:var(--pin);text-align:left;padding:6px 12px}
-.regbtn #rgName{font:700 21px/1.1 "Barlow Condensed",sans-serif}.regbtn .chg{font-size:12px;font-weight:400;color:#b9c7d6}
 
 .readout{position:absolute;top:10px;left:10px;background:#101a26d9;color:#eef3f9;font-size:14px;padding:4px 10px;border-radius:6px;pointer-events:none}
 .msg{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:#eef3f9;pointer-events:none}
@@ -179,11 +177,6 @@ body:not(.bkopen) .out>.bk{display:none}
 <button type="button" id="mMap" aria-pressed="true">Map</button>
 <button type="button" id="mSpot" aria-pressed="false">Spotter</button>
 </div>
-</fieldset>
-<fieldset data-m="map">
-<legend>Location</legend>
-<div class="regbtn" id="rgBtn"><span id="rgName">Loading…</span><span class="chg">Scroll out on the map to move between regions</span></div>
-<p class="hint">First click sets the gun, every click after sets the target. Drag either marker to move it; drag the map to pan, scroll to zoom. The whole world is one map: scroll out and pan to any region, and aim across region borders.</p>
 </fieldset>
 <fieldset>
 <legend>Weapon</legend>
@@ -470,7 +463,7 @@ function ensureDetail(p){ // 1 m heights for the regions the gun and target stan
  if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump()}).catch(()=>{})}
 fetch("regions.json").then(r=>r.json()).then(j=>{
  REGIONS=j.regions;if(!REGIONS.some(r=>r.id===MP.rg))MP.rg=REGIONS[0].id;GRID={};for(const r of REGIONS)GRID[r.gx+","+r.gy]=r.id;
- $("rgName").textContent=regionName(MP.rg);loadRegion(MP.rg);
+ loadRegion(MP.rg);
 }).catch(()=>{$("mmsg").textContent="Couldn't load the region list."});
 
 /* ---------- wind compass ---------- */
@@ -582,7 +575,7 @@ function show(){
  if(MP.g&&MP.t&&lastG&&(MP.g.x!==lastG.x||MP.g.y!==lastG.y)){const w=wpn();if(Math.hypot(MP.t.x-MP.g.x,MP.t.y-MP.g.y)>Math.max(2*w.mx,w.mx+300))MP.t=null}
  lastG=MP.g?{...MP.g}:null;
  save();specs();
- if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t);$("rgName").textContent=MP.g?(MP.t&&whereName(MP.t)!==whereName(MP.g)?`${whereName(MP.g)} → ${whereName(MP.t)}`:whereName(MP.g)):whereName({x:0,y:0})}
+ if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t)}
  for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
  setCompass();S=calc();calInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
  const ok=S&&isFinite(S.R)&&S.d>0;
