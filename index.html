@@ -446,7 +446,8 @@ function ensureRegion(id,full){ // image first (for drawing), then heights and o
  if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.img=img;R.cutS=hexCut(img,256,222);drawSoon();return R})).catch(()=>{R.pImg=null});
  loadDet(R);
  if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
-  loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});return R}).catch(()=>{R.pH=null});
+  loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});
+  if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
  $("mmsg").textContent="Loading map…";$("mmsg").hidden=false;
@@ -787,18 +788,45 @@ function bkDraw(pz){ // 2D: pieces as (possibly turned) squares on their bunker'
   if(s.meter>0.05&&s.hp>0){mx.fillStyle="#ff7a1a66";for(const c of n.cells){poly(scr(n.g,c.i,c.j,0,0,0));mx.fill()}}
   mx.fillStyle="#101a26d9";mx.fillRect(x0,y0-9,bw,6);mx.fillStyle=pct>0.5?"#2f9e57":pct>0.25?"#e0b000":"#d0453a";mx.fillRect(x0+1,y0-8,(bw-2)*pct,4)}}
 let bkG=null;
-function bk3D(){ // 3D: pieces as boxes on the ground (true size), darker when damaged, flames when burning
+/* the game's own bunker parts (b/bunker.bin, hmrip bparts): walls on open edges, corners, earth berms, roofs or garrison tops, per tier */
+let BPARTS=null,pBP=null;
+function loadBParts(){if(!pBP)pBP=Promise.all([fetch("b/bunker.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),fetch("b/bunker.json").then(r=>r.json())])
+ .then(([buf,names])=>{const g=parseBLib(buf);BPARTS={};names.forEach((n,i)=>{if(g[i])BPARTS[n]=g[i]});bk3D()}).catch(()=>{BPARTS={}});return pBP}
+const BK_EDGE=[[0,1,0,1,0],[0,-1,0,-1,180],[1,0,1,0,-90],[-1,0,-1,0,90]],BK_CORN=[[1,1,0],[1,-1,-90],[-1,-1,180],[-1,1,90]]; // [di,dj,du,dv,yaw]: open edge → wall facing out
+function bkParts(n,c,put){ // which parts make up one cell, from its kind, tier and which neighbours it has
+ const T=c.t+1,P=k=>BPARTS[k]?k:null,occ=n.occ||(n.occ=new Set(n.cells.map(q=>q.i+","+q.j))),has=(di,dj)=>occ.has((c.i+di)+","+(c.j+dj)),h=CELL/2;
+ if(c.k==="trench"){if(!P("TrenchT"+T+"Floor01"))return false;put("TrenchT"+T+"Floor01",0,0,0,[CELL/12.2,1,CELL/4.7]);
+  for(const [di,dj,du,dv,yw] of BK_EDGE)if(!has(di,dj))put("TrenchT"+T+"Long01",du*h,dv*h,yw,[0.5,1,1]);return true}
+ if(!P("FortT"+T+"Wall01"))return false;
+ const gar=BKD[c.k][4],wall=gar?"FortT"+T+"Window01":"FortT"+T+"Wall01";
+ for(const [di,dj,du,dv,yw] of BK_EDGE)if(!has(di,dj)){put(wall,du*h,dv*h,yw);put("FortT"+T+"Dirt01",du*h,dv*h,yw)}
+ for(const [su,sv,yw] of BK_CORN)if(!has(su,0)&&!has(0,sv))put("FortT"+T+"Corner01",su*h,sv*h,yw);
+ const top={rifle:"gun",mg:"gun",at:"gun",arty:"gun",ramp:"ramp"}[c.k];
+ if(top==="gun")put(["FortT1GunAI","FortT2GunAI","FortT3GunAI02_test"][c.t],0,0,0);
+ else if(top==="ramp"){put("FortT"+T+"Ramp01",0,0,0);put("FortT"+T+"RampRoof01",0,0,0)}
+ else{put("FortT"+T+"Roof01",0,0,0);
+  if(c.k==="obs")put("ObservationBunkerT"+T,0,0,0);
+  if(c.k==="shelter")put("FortArtilleryShelterRoof",0,0,0);
+  if(c.k==="hearth")put("FortFirePit",0,0,0)}
+ return true}
+function bk3D(){ // 3D: the game's bunker parts on the ground (true size), darker when damaged, flames when burning; boxes where no part fits
  if(!scene)return;if(bkG){scene.remove(bkG);bkG.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
  bkG=new THREE.Group();scene.add(bkG);if(mode!=="map"||!REG)return;
- const ex=+$("ex").value,box=new THREE.BoxGeometry(CELL,1,CELL).translate(0,0.5,0);
- for(const n of BKNETS){const s=BKST.get(n.id),dead=s.hp<=0,burning=s.meter>0.05&&!dead;
+ const ex=+$("ex").value,box=new THREE.BoxGeometry(CELL,1,CELL).translate(0,0.5,0),parts={},dmB=new THREE.Object3D();
+ if(!BPARTS)loadBParts();
+ for(const n of BKNETS){n.occ=null;const s=BKST.get(n.id),dead=s.hp<=0,burning=s.meter>0.05&&!dead;
   for(const c of n.cells){const Wc=toW(n.g,(c.i+0.5)*CELL,(c.j+0.5)*CELL),x=Wc.x,y=Wc.y,ry=-n.g.ang*rad,g=hAt(x,y)*ex,tr=c.k==="trench",ht=dead?0.5:tr?0.6:BKD[c.k][6]||(BKD[c.k][4]?2.6:2);
    const col=new THREE.Color(tr?"#5d5040":BKCOL[c.t]).lerp(new THREE.Color("#1b1b1b"),dead?0.7:(1-s.hp/n.max)*0.5);
-   const m=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,g-0.4,y);m.rotation.y=ry;m.scale.y=ht+0.4;bkG.add(m);
+   const real=BPARTS&&!dead&&!BKD[c.k][7]&&bkParts(n,c,(k,du,dv,yw,sc)=>{if(!BPARTS[k])return;const W=toW(n.g,(c.i+0.5)*CELL+du,(c.j+0.5)*CELL+dv);
+     dmB.position.set(W.x,g,W.y);dmB.rotation.set(0,-(n.g.ang+yw)*rad,0);sc?dmB.scale.set(sc[0],sc[1],sc[2]):dmB.scale.set(1,1,1);dmB.updateMatrix();
+     (parts[k]||(parts[k]=[])).push([dmB.matrix.clone(),new THREE.Color(1,1,1).lerp(new THREE.Color("#2a2a2a"),(1-s.hp/n.max)*0.6)])});
+   if(!real){const m=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,g-0.4,y);m.rotation.y=ry;m.scale.y=ht+0.4;bkG.add(m)}
    {const yy=g+ht+0.1,cs=corners(n.g,c.i,c.j),L=new THREE.Line(new THREE.BufferGeometry().setFromPoints([...cs,cs[0]].map(q=>new THREE.Vector3(q.x,yy,q.y))),topLine(n.g.id+"|"+c.i+","+c.j===BKSEL?0xffd34d:dead?0x555555:BKD[c.k][4]?0xff5a3c:[0xe0a060,0xd8d0c0,0xffffff][c.t]));L.renderOrder=7;bkG.add(L)}
-   if(BKD[c.k][4]&&!dead){const sl=new THREE.Mesh(box,mat(0x15181b));sl.position.set(x,g+ht-0.9,y);sl.rotation.y=ry;sl.scale.set(1.02,0.35,1.02);bkG.add(sl)}
+   if(BKD[c.k][4]&&!dead&&!real){const sl=new THREE.Mesh(box,mat(0x15181b));sl.position.set(x,g+ht-0.9,y);sl.rotation.y=ry;sl.scale.set(1.02,0.35,1.02);bkG.add(sl)}
    if(burning){const f=new THREE.Mesh(new THREE.ConeGeometry(1.4,2.5+Math.min(6,s.meter/6),6),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.8}));f.position.set(x,g+ht+1.2,y);bkG.add(f)}}
   bkG.userData.n=(bkG.userData.n||0)+1}
+ for(const k in parts){const L=parts[k],m=new THREE.InstancedMesh(BPARTS[k],bkMat(),L.length);L.forEach(([M,C],j)=>{m.setMatrixAt(j,M);m.setColorAt(j,C)});
+  m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;bkG.add(m)}
  for(const t of tags.filter(t=>t.bk)){t.el.remove()}tags=tags.filter(t=>!t.bk);
  BKNETS.forEach((n,ix)=>{const s=BKST.get(n.id),g=hAt(n.x,n.y)*ex;tags.push({bk:1,el:tag(s.hp<=0?`${ix+1}. destroyed`:`${ix+1}. ${fmt(s.hp)} / ${fmt(n.max)} HP`,"b"),p:new THREE.Vector3(n.x,g+5,n.y)})})}
 
@@ -993,7 +1021,7 @@ function makeTex(H,cx,cn,span,img){
 }
 function buildTerrain(H,cx,cn,span,ex,img,quick){
  const prev=terr&&terr.userData.span?{cx:terr.userData.cx,cn:terr.userData.cn}:null;
- if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
+ if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
  terr=new THREE.Group();terr.userData={cx,cn,span,lo:!!quick,prev};
  const seg=quick?Math.min(140,Math.round(span/6)):Math.min(420,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
  let lo=1e9;
@@ -1012,6 +1040,23 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
  if(img&&!quick)addObjects(cx,cn,span,ex); // trees and buildings wait until the drag ends
  scene.add(terr);
 }
+/* building model library (b/lib.bin, written by hmrip bexport): per model, sections of a colour, int16 vertices (cm/4, three.js axes)
+   and uint16 triangles; expanded here to flat-shaded, vertex-coloured geometry shared by every region */
+const BLD_ON=false; // real building models: off until their simplification looks right (o/ still carries the box buildings)
+let BLIB=null,pBLIB=null,BMAT=null;
+function loadBLib(){if(!pBLIB)pBLIB=fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
+function bldMat(){if(!BMAT){BMAT=new THREE.MeshLambertMaterial({vertexColors:true});BMAT.userData.keep=true}return BMAT}
+let BKMAT=null;function bkMat(){if(!BKMAT){BKMAT=new THREE.MeshLambertMaterial({vertexColors:true});BKMAT.userData.keep=true}return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
+function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,true);o+=4;const out=[];
+ for(let m=0;m<n;m++){const ns=d.getUint16(o,true);o+=2;const pos=[],col=[];
+  for(let s=0;s<ns;s++){const lift=c=>Math.min(1,Math.pow(c/255,0.8)*1.15); // texture averages run dark once lit: lift them a little
+   const r=lift(d.getUint8(o)),g=lift(d.getUint8(o+1)),b=lift(d.getUint8(o+2));o+=4;const nv=d.getUint16(o,true);o+=2;const nt=d.getUint32(o,true);o+=4;
+   const V=new Int16Array(buf.slice(o,o+nv*6));o+=nv*6;const T=new Uint16Array(buf.slice(o,o+nt*6));o+=nt*6;
+   for(let i=0;i<T.length;i++){const v=T[i]*3;pos.push(V[v]*.04,V[v+1]*.04,V[v+2]*.04);col.push(r,g,b)}}
+  if(!pos.length){out.push(null);continue}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  g.computeVertexNormals();g.userData.keep=true;out.push(g)} // unindexed: each face gets its own normal, a crisp faceted look
+ return out}
 /* trees, rocks and structures placed in the region (from the game's level file), drawn as simple instanced shapes */
 function addObjects(cx,cn,span,ex){ // objects of every loaded region under the terrain patch, shifted into the current frame
  for(const [id,R] of RS){if(!R.obj)continue;const o=id===MP.rg?{x:0,y:0}:offOf(id);
@@ -1077,6 +1122,12 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
    dm.position.set(B[i]/10,B[i+2]/10*ex,B[i+1]/10);dm.rotation.set(0,-B[i+6]*rad,0);dm.translateY(hz+0.45);
    if(alongX){dm.translateZ(s*(hy-0.12));dm.scale.set(hx,0.45,0.12)}else{dm.translateX(s*(hx-0.12));dm.scale.set(0.12,0.45,hy)}},
   (i,c)=>c.setHex(0x6f675b));
+ // real building models (walls, houses, garrisons, bridges) from the game files, simplified; boxes above cover the rest
+ if(R&&R.bld&&BLIB){const P=R.bld,by=new Map();
+  for(let i=0;i+7<P.length;i+=8){if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i];by.has(k)?by.get(k).push(i):by.set(k,[i])}
+  for(const [k,L] of by){const g=BLIB[k];if(!g)continue;const m=new THREE.InstancedMesh(g,bldMat(),L.length);
+   L.forEach((i,j)=>{dm.position.set(P[i+1]/10,P[i+3]/10*ex,P[i+2]/10);dm.rotation.set(0,-P[i+4]/50*rad,0);dm.scale.set(P[i+5]/1000,P[i+7]/1000*ex,P[i+6]/1000);dm.updateMatrix();m.setMatrixAt(j,dm.matrix)});
+   m.instanceMatrix.needsUpdate=true;par.add(m)}}
 }
 /* low-poly stand-ins for each kind of artillery piece, in metres, muzzle toward −z */
 const TM={},TL={},keep=o=>{o.userData.keep=true;return o};
