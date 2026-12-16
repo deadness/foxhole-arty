@@ -346,7 +346,7 @@ const W=[
  ["3C HE rocket","DAE 3b-2 “Hades' Net”","Colonial",300,575,35,52,35,"rocketempl"],
  ["3C HE rocket","R-17 “Retiarius” Skirmisher","Colonial",375,500,37.5,51,30,"truck"],
  ["3C HE rocket","O'Brien V.200 Squire","Warden",375,500,39,51,30,"armoredcar"],
- ["4C fire rocket","Niska-Rycker Mk. IX Skycaller","Warden",275,350,37.5,60,30,"rockethalftrack"],
+ ["4C fire rocket","Niska-Rycker Mk. IX Skycaller","Warden",275,350,37.5,60,18,"rockethalftrack"], // was 30: two field volleys (wind 3 and 2.5) both landed short of the wind-corrected aim
  ["4C fire rocket","T13 “Deioneus” Rocket Battery","Colonial",350,400,41.5,57.5,30,"tankette"],
  ["4C fire rocket","Rycker 4/3-F Wasp Nest","Warden",375,450,37.5,60,30,"rocketfield"],
  /* Intelligence Center: range from its mount (500–2500 m); the ring is the interception circle, ~250 m at min range, ~120 m at max (wiki). No shell: no wind, no height. */
@@ -372,6 +372,7 @@ $("wp").innerHTML=groups.map(g=>`<optgroup label="${g}">`+W.map((w,i)=>w.c===g?`
 let saved={};try{saved=JSON.parse(localStorage.getItem("fhArty3")||"{}")}catch(e){}
 if(saved.v!==5&&saved.v!==6)saved.hc=true; // v5: height correction back on by default (field reports: downhill shots carry past max range)
 if(saved.v!==6){if("ws" in saved)saved.ws=Math.round(Math.max(0,Math.min(100,+saved.ws||0))/20);delete saved.wk} // v6: wind in levels 0-5, drift per level
+try{if(!localStorage.getItem("fhSky18")){if(W[+saved.wp]&&/Skycaller/.test(W[+saved.wp].n)&&+saved.wk===30)saved.wk=18;localStorage.setItem("fhSky18","1")}}catch(e){} // stored old Skycaller drift
 try{if(!localStorage.getItem("fhReset1")){ // one-time return to the original settings: weapon's own drift, default model, no measured impacts
  if(W[+saved.wp])saved.wk=W[+saved.wp].w;saved.imp=[];for(const k of ["cf","wm","hc","an"])saved[k]=DEF[k];localStorage.setItem("fhReset1","1")}}catch(e){}
 for(const k of ids){const v=k in saved?saved[k]:DEF[k];const el=$(k);if(el.type==="checkbox")el.checked=!!v;else el.value=v}

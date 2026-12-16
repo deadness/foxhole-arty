@@ -45,6 +45,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 |---|---|---|
 | 2026-12-16 | Skycaller rüzgar 30 → 15 m | 3. seviye rüzgarda 4 roketlik volley, 73 m'lik rüzgar düzeltmesine rağmen ~35 m kısa düştü |
 | 2026-12-16 | **Geri alındı:** Skycaller 15 → 30 m; tarayıcıda kayıtlı ayarlar ve ölçülmüş düşüşler bir kez sıfırlandı | 15 ile atışlar çok yamuk gitti; kalibrasyona orijinal ayarlardan, atış günlüğüyle baştan başlanıyor |
+| 2026-12-16 | Skycaller rüzgar 30 → 18 m | Clahstra'da 2,5 seviye rüzgarda (neredeyse arkadan) volley yine kısa düştü, bir kısmı nişan noktasının dibindeki kayalığa çarptı. 3. seviyedeki ilk volleyle aynı yönde ikinci gözlem. Topluluk hesaplayıcılarında roket değerleri 15–40 m arası, 30 en yükseklerden. |
 
 ## Saha notları
 
