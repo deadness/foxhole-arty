@@ -440,6 +440,7 @@ function ensureRegion(id,full){ // image first (for drawing), then heights and o
  loadDet(R);
  if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
   loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});
+  loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump()}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
   if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
@@ -992,7 +993,17 @@ function makeTex(H,cx,cn,span,img){
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
   for(const [id,Rg] of RS){if(!Rg.img)continue;const o=offOf(id);if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
    g.save();g.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g.closePath();g.clip();
-   g.drawImage(Rg.img,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g.restore()}}
+   g.drawImage(Rg.img,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g.restore()}
+  // the game ground (layers: snow, sand, grass, roads...) over the map, keeping the map where it shows water or the ground has no data
+  const gr=[...RS].filter(([id,Rg])=>Rg.gimg);
+  if(gr.length){const mp=g.getImageData(0,0,N,N),c2=document.createElement("canvas");c2.width=c2.height=N;const g2=c2.getContext("2d");g2.imageSmoothingQuality="high";
+   for(const [id,Rg] of gr){const o=offOf(id);g2.save();g2.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g2[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g2.closePath();g2.clip();
+    g2.drawImage(Rg.gimg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g2.restore()}
+   const gd=g2.getImageData(0,0,N,N),a=gd.data,m=mp.data;
+   for(let q=0;q<a.length;q+=4){const r=m[q],gg=m[q+1],b=m[q+2],water=(b>r+10&&gg>r+3)||(gg>r+3&&b>=r-1&&r>140),
+     empty=a[q+3]<200||Math.abs(a[q]-150)<5&&Math.abs(a[q+1]-150)<5&&Math.abs(a[q+2]-146)<5;
+    if(water||empty)continue;m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
+   g.putImageData(mp,0,0)}}
  const id=g.getImageData(0,0,N,N),p=id.data,Q=N>1024?2:1,GN=N/Q,M=GN+2,hs=new Float32Array(M*M),st=span/GN; // shading at half the texture resolution: a quarter of the height lookups
  for(let j=0;j<M;j++)for(let i=0;i<M;i++)hs[j*M+i]=H(cx-span/2+(i-0.5)*st,cn+span/2-(j-0.5)*st);
  let lo=1e9,hi=-1e9;for(const v of hs){lo=Math.min(lo,v);hi=Math.max(hi,v)}
@@ -1087,7 +1098,7 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
  for(let i=0;i<B.length;i+=8){if(!inP(B[i]/10,B[i+1]/10))continue;
   const k=B[i+7],hx=B[i+3]/10,hy=B[i+4]/10,hz=B[i+5]/10;
   if(k===9){brg.push(i);continue}
-  if(k!==4&&(Math.max(hx,hy)>40&&hz<6||hx*hy>2500))continue; // ground plates, rubble fields and other flat helper meshes
+  if(k!==4&&(Math.max(hx,hy)>40&&hz<6||hx*hy>2500||Math.max(hx,hy)>8&&hz<1))continue; // ground plates, rubble fields and other flat helper meshes (e.g. the invisible 35 m disc that marks a scrap field)
   if(k===4){rk.push(i);continue}
   bl.push(i);
   if((k===10||k===11)&&Math.min(hx,hy)>=1.5&&Math.max(hx,hy)<=22&&hz>=1.2&&hz<=12)roofs.push(i)} // building bodies get a pitched roof
