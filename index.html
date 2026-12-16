@@ -1046,7 +1046,7 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
 }
 /* building model library (b/lib.bin, written by hmrip bexport): per model, sections of a colour, int16 vertices (cm/4, three.js axes)
    and uint16 triangles; expanded here to flat-shaded, vertex-coloured geometry shared by every region */
-const BLD_ON=false; // real building models: off until their simplification looks right (o/ still carries the box buildings)
+const BLD_ON=true; // real building models (o/ leaves these buildings out of its boxes)
 let BLIB=null,pBLIB=null,BMAT=null;
 function loadBLib(){if(!pBLIB)pBLIB=fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
 function bldMat(){if(!BMAT){BMAT=new THREE.MeshLambertMaterial({vertexColors:true});BMAT.userData.keep=true}return BMAT}
