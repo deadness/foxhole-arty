@@ -173,6 +173,7 @@ body:not(.bkopen) .out>.bk{display:none}
 [hidden]{display:none!important}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
 @media(max-width:600px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res button{grid-column:1/-1}}
+.logrow{display:flex;gap:8px;width:100%}
 .windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000;cursor:zoom-in}
 .vbox{position:fixed;inset:0;z-index:40;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:zoom-out}
 .vbox video{width:min(92vw,calc(84vh*16/9));height:auto;border-radius:8px;box-shadow:0 10px 40px #000a}.vbox p{color:#cfd8e3;font-size:14px;margin:0}
@@ -322,7 +323,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <p><b>Map and heights.</b> Region maps and terrain were extracted from the game files. The map is 2184 m wide; heights are sampled every 2 m. Wherever the map shows water, ground below 0 m is treated as the water surface (0 m), since shells burst there rather than on the river or sea bed.</p>
 <p><b>Weapons.</b> Ranges and dispersion are read from the game's weapon tables and match the <a href="https://foxhole.wiki.gg/wiki/Artillery">wiki's artillery table</a>. Dispersion grows linearly from minimum to maximum range; the red ring shows it around the target.</p>
 <p><b>Wind.</b> Wind blows in five levels, read from how fast flags flutter (slow, gentle, steady, fast, violent), and pushes shells toward where it blows. The wiki says the effect grows with range, so drift = level × drift per level × distance ⁄ max range; the aim point moves upwind by that much (the "fixed offset" model drops the distance factor, as older guides did). The game files don't hold the drift factors; the defaults per level are community estimates (<a href="https://foxhole.telmap.live/data-reference">Foxhole FCS</a>, <a href="https://github.com/Sheynar/fox-fall">fox-fall</a>). Impact marks replace them with what you measure.</p>
-<p><b>Calibrate from impacts.</b> After a shot, choose Mark impact and click where it landed. The tool measures the real drift (the gap between where it aimed and where the shell fell), averages several impacts to cancel dispersion, and uses that instead of the estimate. Wind changes every few minutes; clear and re-mark when it shifts.</p>
+<p><b>Calibrate from impacts.</b> After a shot, choose Mark impact and click where each shell landed (the tool stays on for a whole volley; I or Esc ends it). Every marked impact also goes into the shot log, with the full solution it was fired with: Copy shot log puts it on the clipboard to send for analysis. The tool measures the real drift (the gap between where it aimed and where the shell fell), averages several impacts to cancel dispersion, and uses that instead of the estimate. Wind changes every few minutes; clear and re-mark when it shifts.</p>
 <p><b>Height.</b> Shells follow an arc, so a target below the gun is reached with a shorter dial and one above needs a longer one. Players report mortars hitting far beyond max range from high ground even into a headwind, and the wiki notes elevated guns can fire past their maximum range. The tool stretches or shortens the dial so a fixed-angle arc passes through the target: R = d ⁄ (1 − Δh ⁄ (d · tan θ)). The game's exact launch angle isn't published (45° default); if impacts land consistently long or short on slopes, adjust it.</p>
 </div>
 </section>
@@ -585,12 +586,24 @@ function inReach(T){ // is a world point inside the computed envelope?
 }
 function save(){const o={v:6,mode,rg:MP.rg,g:MP.g,t:MP.t,imp:MP.imp};for(const k of ids){const el=$(k);o[k]=el.type==="checkbox"?el.checked:el.value}try{localStorage.setItem("fhArty3",JSON.stringify(o))}catch(e){}}
 function specs(){const w=wpn();$("spec").innerHTML=`<span>Faction</span><b>${w.f}</b><span>Range</span><b>${w.mn}–${w.mx} m</b><span>${w.c==="Intelligence"?"Listening radius":"Dispersion"}</span><b>${w.a0}–${w.a1} m radius</b>`+(w.c==="Intelligence"?`<span>Listens</span><b>15 min, not in severe weather</b>`:"")}
+/* shot log: every marked impact with the full solution it was fired with, kept across visits, copied out for analysis */
+function shotInputs(){return {wpn:wpn().n,wk:num("wk"),wd:num("wd"),ws:num("ws"),wm:$("wm").value,hc:$("hc").checked,an:num("an"),cf:num("cf")}}
+function shotLog(){try{return JSON.parse(localStorage.getItem("fhShots")||"[]")}catch(e){return []}}
+function logShot(p,F){const L=shotLog(),r1=v=>Math.round(v*10)/10;
+ L.push({at:new Date().toISOString().slice(0,16),where:whereName(F.g)+(whereName(F.t)!==whereName(F.g)?" → "+whereName(F.t):""),...F.in,
+  gun:[r1(F.g.x),r1(F.g.y),r1(F.hG)],target:[r1(F.t.x),r1(F.t.y),r1(F.hT)],aim:[r1(F.A.e),r1(-F.A.n)],
+  dial:Math.round(F.R),az:r1(F.az),drift:r1(F.drift),driftSrc:F.D.src,impact:[r1(p.x),r1(p.y),r1(hAt(p.x,p.y))]});
+ try{localStorage.setItem("fhShots",JSON.stringify(L.slice(-300)))}catch(e){}}
+function logButtons(){const n=shotLog().length;return n?`<div class="logrow"><button type="button" class="mini" id="logCopy">Copy shot log (${n})</button><button type="button" class="mini" id="logClr">Clear log</button></div>`:""}
+function logWire(){const c=$("logCopy");if(!c)return;
+ c.addEventListener("click",async()=>{const t=JSON.stringify({v:1,shots:shotLog()});try{await navigator.clipboard.writeText(t);c.textContent="Copied ✓"}catch(e){prompt("Copy the shot log:",t)}setTimeout(calInfo,1500)});
+ $("logClr").addEventListener("click",()=>{if(confirm("Delete all logged shots? Copy them first if you have not sent them yet.")){localStorage.removeItem("fhShots");calInfo()}})}
 function calInfo(){
  const el=$("cal");if(mode!=="map"){el.hidden=true;return}el.hidden=false;
- if(!MP.imp.length){el.innerHTML=`<span>No impacts marked. After a shot, use <b>Mark impact</b> on the map.</span>`;return}
+ if(!MP.imp.length){el.innerHTML=`<span>No impacts marked. After a shot, use <b>Mark impact</b> on the map.</span>`+logButtons();logWire();return}
  const D=S?S.D:null,dir=D?((Math.atan2(D.e,D.n)/rad)+360)%360:0;
- el.innerHTML=`<span>Measured from <b>${MP.imp.length} impact${MP.imp.length>1?"s":""}</b>${D?`: ${Math.hypot(D.e,D.n).toFixed(0)} m toward ${dir.toFixed(0)}°`:""}</span><button type="button" class="mini" id="clr">Clear</button>`;
- $("clr").addEventListener("click",()=>{MP.imp=[];show()});
+ el.innerHTML=`<span>Measured from <b>${MP.imp.length} impact${MP.imp.length>1?"s":""}</b>${D?`: ${Math.hypot(D.e,D.n).toFixed(0)} m toward ${dir.toFixed(0)}°`:""}</span><button type="button" class="mini" id="clr">Clear</button>`+logButtons();
+ $("clr").addEventListener("click",()=>{MP.imp=[];show()});logWire();
 }
 let BKRG=null;
 function show(){
@@ -907,9 +920,11 @@ function draw(){
 }
 let bkOpen=false;
 function setBk(on){bkOpen=on;document.body.classList.toggle("bkopen",on);if(!on&&MP.tool==="b")setTool("")}
-function setTool(t){MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
+function setTool(t){if(t==="i"&&MP.tool!=="i")MP.shot=S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null; // freeze the solution that was fired: every impact marked in one go (a volley) is measured against it
+ else if(t!=="i")MP.shot=null;
+ MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
  if(t!=="r"&&MP.ruler){MP.ruler=null;draw()}
- $("hintMap").textContent=t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where the shell landed.":!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
+ $("hintMap").textContent=t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where each shell landed · I or Esc when the volley is marked":!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
 $("tG").addEventListener("click",()=>setTool(MP.tool==="g"?"":"g"));$("tR").addEventListener("click",()=>setTool(MP.tool==="r"?"":"r"));$("tI").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tB").addEventListener("click",()=>setTool(MP.tool==="b"?"":"b"));
 $("bkPieces").innerHTML=Object.entries(BKD).map(([k,d])=>`<button type="button" data-k="${k}"><i class="${d[4]?"g":""}">${esc(d[1]||"■")}</i>${esc(d[0])}</button>`).join("");
 $("bkPieces").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;bkKind=b.dataset.k;bkSave();bkPanel();setTool("b")});
@@ -952,12 +967,13 @@ mc.addEventListener("pointerup",e=>{
   else{bkPanel();draw();bk3D()}return}
  if(drag&&drag.ruler){if(!drag.moved)MP.ruler=null;drag=null;draw();return} // ruler mode never places markers
  if(drag&&!drag.moved&&REG){const p=s2w(e.offsetX,e.offsetY);
-  if(MP.tool==="i"){if(S&&MP.g){ // impact: remember where the gun was aimed when this shell was fired
-    MP.imp.push({x:p.x,y:p.y,ax:S.A.e,ay:-S.A.n,d:Math.max(1,S.d)});if(MP.imp.length>8)MP.imp.shift()}}
+  if(MP.tool==="i"){const F=MP.shot||(S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null);if(F){ // impact: measured against the aim that was fired
+    MP.imp.push({x:p.x,y:p.y,ax:F.A.e,ay:-F.A.n,d:Math.max(1,F.d)});if(MP.imp.length>8)MP.imp.shift();logShot(p,F)}}
   else if(MP.tool==="b"){bkPlace(p);drag=null;return}
   else if(MP.tool==="g"||!MP.g)MP.g=p;
   else MP.t=p;
-  setTool("");show()}
+  if(MP.tool!=="i")setTool(""); // impact tool stays on so every shell of a volley can be marked
+  show()}
  else if(drag&&drag.what){gunDrag=false;isDragging=false;show()} // final recompute (range envelope) after dragging a marker
  drag=null;mc.style.cursor="crosshair"});
 mc.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),e.offsetX,e.offsetY)},{passive:false});
