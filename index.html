@@ -1049,8 +1049,8 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
 const BLD_ON=true; // real building models (o/ leaves these buildings out of its boxes)
 let BLIB=null,pBLIB=null,BMAT=null;
 function loadBLib(){if(!pBLIB)pBLIB=fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
-function bldMat(){if(!BMAT){BMAT=new THREE.MeshLambertMaterial({vertexColors:true});BMAT.userData.keep=true}return BMAT}
-let BKMAT=null;function bkMat(){if(!BKMAT){BKMAT=new THREE.MeshLambertMaterial({vertexColors:true});BKMAT.userData.keep=true}return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
+function bldMat(){if(!BMAT){BMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}); /* roofs and some walls are single-sided in the game */BMAT.userData.keep=true}return BMAT}
+let BKMAT=null;function bkMat(){if(!BKMAT){BKMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});BKMAT.userData.keep=true}return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
 function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,true);o+=4;const out=[];
  for(let m=0;m<n;m++){const ns=d.getUint16(o,true);o+=2;const pos=[],col=[];
   for(let s=0;s<ns;s++){const lift=c=>Math.min(1,Math.pow(c/255,0.8)*1.15); // texture averages run dark once lit: lift them a little
