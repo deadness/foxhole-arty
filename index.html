@@ -292,6 +292,8 @@ body:not(.bkopen) .out>.bk{display:none}
 <button type="button" id="fg">Gun</button>
 <button type="button" id="ft">Target</button>
 <button type="button" class="fire" id="fireBtn" title="Fire (F)">Fire</button>
+<button type="button" class="i" id="tI3" aria-pressed="false" title="Mark impact (I)" data-m="map">Impact<kbd>I</kbd></button>
+<span class="hintmap" id="hint3" hidden>Click the ground where each shell landed · drag still turns the view · I or Esc when done</span>
 <input type="hidden" id="ex" value="1">
 </div>
 </div>
@@ -921,12 +923,15 @@ function draw(){
 }
 let bkOpen=false;
 function setBk(on){bkOpen=on;document.body.classList.toggle("bkopen",on);if(!on&&MP.tool==="b")setTool("")}
+function markImpact(p){ // impact (map frame, 2D or 3D): measured against the aim that was fired
+ const F=MP.shot||(S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null);if(!F)return;
+ MP.imp.push({x:p.x,y:p.y,ax:F.A.e,ay:-F.A.n,d:Math.max(1,F.d)});if(MP.imp.length>8)MP.imp.shift();logShot(p,F)}
 function setTool(t){if(t==="i"&&MP.tool!=="i")MP.shot=S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null; // freeze the solution that was fired: every impact marked in one go (a volley) is measured against it
  else if(t!=="i")MP.shot=null;
- MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
+ MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tI3").setAttribute("aria-pressed",t==="i");$("hint3").hidden=t!=="i";$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
  if(t!=="r"&&MP.ruler){MP.ruler=null;draw()}
  $("hintMap").textContent=t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where each shell landed · I or Esc when the volley is marked":!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
-$("tG").addEventListener("click",()=>setTool(MP.tool==="g"?"":"g"));$("tR").addEventListener("click",()=>setTool(MP.tool==="r"?"":"r"));$("tI").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tB").addEventListener("click",()=>setTool(MP.tool==="b"?"":"b"));
+$("tG").addEventListener("click",()=>setTool(MP.tool==="g"?"":"g"));$("tR").addEventListener("click",()=>setTool(MP.tool==="r"?"":"r"));$("tI").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tI3").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tB").addEventListener("click",()=>setTool(MP.tool==="b"?"":"b"));
 $("bkPieces").innerHTML=Object.entries(BKD).map(([k,d])=>`<button type="button" data-k="${k}"><i class="${d[4]?"g":""}">${esc(d[1]||"■")}</i>${esc(d[0])}</button>`).join("");
 $("bkPieces").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;bkKind=b.dataset.k;bkSave();bkPanel();setTool("b")});
 $("bkTier").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;bkTier=+b.dataset.t;bkSave();bkPanel();setTool("b")});
@@ -968,8 +973,7 @@ mc.addEventListener("pointerup",e=>{
   else{bkPanel();draw();bk3D()}return}
  if(drag&&drag.ruler){if(!drag.moved)MP.ruler=null;drag=null;draw();return} // ruler mode never places markers
  if(drag&&!drag.moved&&REG){const p=s2w(e.offsetX,e.offsetY);
-  if(MP.tool==="i"){const F=MP.shot||(S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null);if(F){ // impact: measured against the aim that was fired
-    MP.imp.push({x:p.x,y:p.y,ax:F.A.e,ay:-F.A.n,d:Math.max(1,F.d)});if(MP.imp.length>8)MP.imp.shift();logShot(p,F)}}
+  if(MP.tool==="i")markImpact(p);
   else if(MP.tool==="b"){bkPlace(p);drag=null;return}
   else if(MP.tool==="g"||!MP.g)MP.g=p;
   else MP.t=p;
@@ -981,7 +985,7 @@ mc.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0
 const mro=new ResizeObserver(sizeMap);mro.observe(mfig);
 
 /* ---------- 3D ---------- */
-const fig=$("fig");let scene=null,cam,ren,ctl,grp,terr=null,terrKey="",tags=[],shell=null,lastSpan=0,handles=[],focusPts=null,ovl=null,gunObj=null;
+const fig=$("fig");let scene=null,cam,ren,ctl,grp,terr=null,terrTop=null,terrKey="",tags=[],shell=null,lastSpan=0,handles=[],focusPts=null,ovl=null,gunObj=null;
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function procH(x,n,pts,sig){
  let Wt=0,sum=0,P=1;
@@ -1024,7 +1028,7 @@ function buildTerrain(H,cx,cn,span,ex,img){
  let lo=1e9;
  for(let i=0;i<pa.count;i++){const h=H(pa.getX(i)+cx,pa.getY(i)+cn);pa.setZ(i,h*ex);lo=Math.min(lo,h)}
  geo.computeVertexNormals();
- const top=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:makeTex(H,cx,cn,span,img)}));
+ const top=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:makeTex(H,cx,cn,span,img)}));terrTop=top;
  top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
  // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
  const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
@@ -1157,7 +1161,7 @@ function build(){
  if(!UCYL){UCYL=keep(new THREE.CylinderGeometry(1,1,1,8).translate(0,0.5,0));USPH=keep(new THREE.SphereGeometry(1,12,8))}
  if(grp){scene.remove(grp);grp.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();o.material&&!o.material.userData.keep&&o.material.dispose()})}
  tags.forEach(t=>t.el.remove());tags=[];grp=null;shell=null;
- if(!S){if(terr){scene.remove(terr);terr=null;terrKey=""}if(gunObj){ovl.remove(gunObj);gunObj=null}return}
+ if(!S){if(terr){scene.remove(terr);terr=null;terrTop=null;terrKey=""}if(gunObj){ovl.remove(gunObj);gunObj=null}return}
  grp=new THREE.Group();scene.add(grp);
  const ex=+$("ex").value,{G,T,A,hG,hT,hS}=S,isMap=mode==="map";
  const pts=isMap?[{e:G.e,n:G.n,h:hG},{e:T.e,n:T.n,h:hT}]:[{e:0,n:0,h:hS},{e:G.e,n:G.n,h:hG},{e:T.e,n:T.n,h:hT}];
@@ -1329,7 +1333,7 @@ try{
  // drag gun/target in 3D: grab a handle, slide it over the terrain surface
  const rc=new THREE.Raycaster(),ndc=new THREE.Vector2();let d3=null,d3off={x:0,y:0},d3plane=null;
  const pick=(e,objs)=>{const r=ren.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);rc.setFromCamera(ndc,cam);return rc.intersectObjects(objs,false)[0]};
- ren.domElement.addEventListener("pointerdown",e=>{if(mode!=="map"||!handles.length)return;const h=pick(e,handles);
+ ren.domElement.addEventListener("pointerdown",e=>{if(mode!=="map"||!handles.length||MP.tool==="i")return;const h=pick(e,handles); // impact mode: clicks mark the ground, markers stay put
   if(h){d3=h.object.userData.k;gunDrag=d3==="g";isDragging=true;ctl.enabled=false;
    // drag on a level plane at the marker's ground height (smooth over ridges), keeping the grab offset
    d3plane=new THREE.Plane(new THREE.Vector3(0,1,0),-hAt(MP[d3].x,MP[d3].y)*(+$("ex").value));
@@ -1337,7 +1341,13 @@ try{
    d3off={x:MP[d3].x-g0.x,y:MP[d3].y-g0.z};try{ren.domElement.setPointerCapture(e.pointerId)}catch(_){}ren.domElement.style.cursor="grabbing";e.stopPropagation()}},true);
  ren.domElement.addEventListener("pointermove",e=>{
   if(d3){pick(e,[]);const p=new THREE.Vector3();if(rc.ray.intersectPlane(d3plane,p)){MP[d3]={x:p.x+d3off.x,y:p.z+d3off.y};showSoon()}return}
-  if(mode==="map"&&handles.length)ren.domElement.style.cursor=pick(e,handles)?"grab":"";});
+  if(mode==="map"&&handles.length&&MP.tool!=="i")ren.domElement.style.cursor=pick(e,handles)?"grab":"";});
+ // impact tool in 3D: a click (not a drag) on the ground marks where a shell landed
+ let ic=null;
+ ren.domElement.addEventListener("pointerdown",e=>{ic=MP.tool==="i"&&mode==="map"&&e.button===0?{x:e.clientX,y:e.clientY}:null});
+ ren.domElement.addEventListener("pointerup",e=>{if(!ic||d3)return;const moved=Math.hypot(e.clientX-ic.x,e.clientY-ic.y)>5;ic=null;
+  if(moved||!terrTop||MP.tool!=="i")return;const h=pick(e,[terrTop]);if(!h)return;markImpact({x:h.point.x,y:h.point.z});show()});
+ ren.domElement.addEventListener("pointermove",()=>{if(MP.tool==="i"&&!d3)ren.domElement.style.cursor="crosshair"});
  ren.domElement.addEventListener("pointerup",()=>{if(d3){d3=null;gunDrag=false;isDragging=false;ctl.enabled=true;ren.domElement.style.cursor="";envKey="";show()}});
  $("ex").addEventListener("change",()=>{lastSpan=0;build()});
  $("rv").addEventListener("click",()=>{lastSpan=0;build()});
