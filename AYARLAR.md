@@ -44,6 +44,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 | Tarih | Değişiklik | Sebep |
 |---|---|---|
 | 2026-12-16 | Skycaller rüzgar 30 → 15 m | 3. seviye rüzgarda 4 roketlik volley, 73 m'lik rüzgar düzeltmesine rağmen ~35 m kısa düştü |
+| 2026-12-16 | **Geri alındı:** Skycaller 15 → 30 m; tarayıcıda kayıtlı ayarlar ve ölçülmüş düşüşler bir kez sıfırlandı | 15 ile atışlar çok yamuk gitti; kalibrasyona orijinal ayarlardan, atış günlüğüyle baştan başlanıyor |
 
 ## Geri dönmek için
 
