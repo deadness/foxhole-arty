@@ -50,7 +50,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 
 | Tarih | Not |
 |---|---|
-| 2026-12-16 | Orijinal ayarlara dönüldükten sonra: **düz zeminde isabetli**. Yükselti farkı olan bir yerde henüz test edilmedi; sonuç gelince buraya eklenecek. |
+| 2026-12-16 | Orijinal ayarlara dönüldükten sonra: **düz zeminde isabetli** (roketle, rüzgar seviyesi düşükken). Yüksek rüzgarda ve yükselti farkı olan bir yerde henüz test edilmedi; sonuç gelince buraya eklenecek. |
 
 ## Geri dönmek için
 
