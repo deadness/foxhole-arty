@@ -87,18 +87,8 @@ button:hover{background:var(--ink);color:var(--bg)}
 @media(max-width:360px){.windrow{grid-template-columns:1fr}}
 .hintmap{background:#eef3f9e6;color:#101a26;font-size:14px;font-weight:600;padding:8px 10px;border-radius:6px}
 .regbtn{width:100%;min-height:52px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:#00000030;border:1px solid #ffffff40;color:var(--pin);text-align:left;padding:6px 12px}
-.regbtn:hover{background:#ffffff1c;color:var(--pin)}
 .regbtn #rgName{font:700 21px/1.1 "Barlow Condensed",sans-serif}.regbtn .chg{font-size:12px;font-weight:400;color:#b9c7d6}
-.world{position:absolute;inset:0;z-index:30;background:#0d1520}
-.world svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.world .hx{cursor:pointer;outline:none}
-.world .hx .edge{fill:none;stroke:#0d1520;stroke-width:5}
-.world .hx:hover .edge,.world .hx:focus-visible .edge{stroke:#ffd35c;stroke-width:9}
-.world .hx.cur .edge{stroke:#ff5a3c;stroke-width:9}
-.world .hx:hover image{filter:brightness(1.15)}
-.world text{font:700 27px "Barlow Condensed",sans-serif;fill:#fff;paint-order:stroke;stroke:#0d1520d0;stroke-width:7px;text-anchor:middle;pointer-events:none}
-.wlabel{position:absolute;left:12px;top:12px;background:#101a26e6;color:#eef3f9;font:700 22px "Barlow Condensed",sans-serif;padding:4px 12px;border-radius:6px;pointer-events:none}
-.wclose{position:absolute;right:12px;top:12px;background:#101a26d9;color:#eef3f9;border-color:transparent;min-height:40px}
+
 .readout{position:absolute;top:10px;left:10px;background:#101a26d9;color:#eef3f9;font-size:14px;padding:4px 10px;border-radius:6px;pointer-events:none}
 .msg{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:#eef3f9;pointer-events:none}
 .legend{font-size:14px;color:var(--mut);display:flex;gap:18px;flex-wrap:wrap}
@@ -192,8 +182,8 @@ body:not(.bkopen) .out>.bk{display:none}
 </fieldset>
 <fieldset data-m="map">
 <legend>Location</legend>
-<button type="button" class="regbtn" id="rgBtn"><span id="rgName">Loading…</span><span class="chg">Jump to a region on the world map</span></button>
-<p class="hint">First click sets the gun, every click after sets the target. Drag either marker to move it; drag the map to pan, scroll to zoom. The whole world is one map: pan or jump anywhere, and aim across region borders.</p>
+<div class="regbtn" id="rgBtn"><span id="rgName">Loading…</span><span class="chg">Scroll out on the map to move between regions</span></div>
+<p class="hint">First click sets the gun, every click after sets the target. Drag either marker to move it; drag the map to pan, scroll to zoom. The whole world is one map: scroll out and pan to any region, and aim across region borders.</p>
 </fieldset>
 <fieldset>
 <legend>Weapon</legend>
@@ -270,11 +260,10 @@ body:not(.bkopen) .out>.bk{display:none}
 <canvas id="mc"></canvas>
 <div class="readout" id="ro">Hover the map to read heights</div>
 <div class="msg" id="mmsg">Loading map…</div>
-<div class="world" id="world" hidden><svg id="wsvg" aria-label="World map: click a region"></svg><div class="wlabel" id="wlabel">Pick a region</div><button type="button" class="wclose" id="wclose">Close</button></div>
 <div class="tools">
-<button type="button" id="wmap" title="World map (W)">World<kbd>W</kbd></button>
 <button type="button" class="nm" id="nmBtn" aria-pressed="true" title="Town and area names (N)">Names<kbd>N</kbd></button>
 <button type="button" class="cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
+<button type="button" class="nm" id="mdBtn" hidden aria-pressed="false" title="Detailed map from the TSE map mod: buildings, town ranges, contour lines (D)">Detailed<kbd>D</kbd></button>
 <span class="hintmap" id="hintMap">Click where your gun is.</span>
 <button type="button" class="g" id="tG" aria-pressed="false" title="Move gun (G)">Gun<kbd>G</kbd></button>
 <button type="button" class="i" id="tI" aria-pressed="false" title="Mark impact (I)">Impact<kbd>I</kbd></button>
@@ -318,7 +307,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <section class="band how" id="help" hidden>
 <button type="button" class="mini hx" id="helpX">Close</button>
 <h2>Shortcuts</h2>
-<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>W</kbd> world map</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
+<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
 <p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
 <h2>How the solution is worked out</h2>
 <div class="cols">
@@ -431,7 +420,12 @@ function waterIn(REG,x,y){ // the region map paints water blue-grey
  const o=(v*1024+u)*4,p=pxOf(REG);if(!p)return false;const r=p[o],g=p[o+1],b=p[o+2];return (b>r+10&&g>r+3)||(g>r+3&&b>=r-1&&r>140)} // blue rivers, or the grey-green sea of the island and home maps
 function pxOf(R){ // map pixels for the water test, read on first use
  if(!R.px&&R.img){const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(R.img,0,0,1024,888);R.px=g.getImageData(0,0,1024,888).data}return R.px}
-const cutOf=(R,big)=>big?(R.cut||(R.cut=hexCut(R.img,1024,888))):R.cutS; // full-size cut made the first time it is drawn large
+const cutOf=(R,big)=>mapDet&&R.det?(big?(R.dcut||(R.dcut=hexCut(R.det,2048,1776))):R.dcutS) // detailed map (display only: water and coast tests keep reading the game's own map)
+ :big?(R.cut||(R.cut=hexCut(R.img,1024,888))):R.cutS; // full-size cut made the first time it is drawn large
+const DET_ON=!$("mdBtn").hidden; // detailed (mod) maps: the button stays hidden until they are published
+let mapDet=false;try{mapDet=DET_ON&&localStorage.getItem("fhMapDet")==="1"}catch(e){}
+function loadDet(R){if(!mapDet||R.pDet)return;R.pDet=loadImg("mt/"+R.id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.det=img;R.dcutS=hexCut(img,256,222);drawSoon()})).catch(()=>{R.det=null})} // no detailed map: the game's own is drawn
+function setMapDet(on){mapDet=on;$("mdBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhMapDet",on?"1":"0")}catch(e){}for(const R of RS.values())loadDet(R);draw()}
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error(src));i.src=src})}
 function pixels(im){const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);return g.getImageData(0,0,c.width,c.height).data}
 function heights(im){const d=pixels(im),h=new Float32Array(im.width*im.height);
@@ -449,6 +443,7 @@ function rsBump(){RSGEN++;terrKey="";envKey="";showSoon()}
 function ensureRegion(id,full){ // image first (for drawing), then heights and objects when asked for
  let R=RS.get(id);if(!R){R={id,img:null,px:null,h:null,obj:null,step:2};RS.set(id,R)}
  if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.img=img;R.cutS=hexCut(img,256,222);drawSoon();return R})).catch(()=>{R.pImg=null});
+ loadDet(R);
  if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
   loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
@@ -463,47 +458,17 @@ async function loadRegion(id){
   for(const r of REGIONS){const o=offOf(r.id);if(r.id!==id&&Math.hypot(o.x,o.y)<HEXW*1.2)ensureRegion(r.id,true)}
  }catch(e){$("mmsg").textContent="Couldn't load region data.";}
 }
-/* ---------- world map region picker ---------- */
+/* ---------- regions ---------- */
 let REGIONS=[];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function regionName(id){const r=REGIONS.find(r=>r.id===id);return r?r.name:id}
-function buildWorld(){ // flat-top hexes on the game's axial grid: x = column, y = row (south is +)
- const R=100,H=Math.sqrt(3)*R,cells=REGIONS.map(r=>({r,cx:r.gx*1.5*R,cy:(r.gy+r.gx/2)*H}));
- const xs=cells.map(c=>c.cx),ys=cells.map(c=>c.cy),pad=14;
- const minX=Math.min(...xs)-R-pad,minY=Math.min(...ys)-H/2-pad,w=Math.max(...xs)+R+pad-minX,h=Math.max(...ys)+H/2+pad-minY;
- const pts=(cx,cy)=>[0,60,120,180,240,300].map(a=>`${(cx+R*Math.cos(a*rad)).toFixed(1)},${(cy+R*Math.sin(a*rad)).toFixed(1)}`).join(" ");
- const svg=$("wsvg");svg.setAttribute("viewBox",`${minX} ${minY} ${w} ${h}`);svg.setAttribute("preserveAspectRatio","xMidYMid meet");
- svg.innerHTML=`<defs><clipPath id="hexclip" clipPathUnits="objectBoundingBox"><polygon points="0,0.5 0.25,0 0.75,0 1,0.5 0.75,1 0.25,1"/></clipPath></defs>`+
-  cells.map(({r,cx,cy})=>{const words=r.name.split(" "),lines=r.name.length>11&&words.length>1?[words.slice(0,Math.ceil(words.length/2)).join(" "),words.slice(Math.ceil(words.length/2)).join(" ")]:[r.name];
-   return `<g class="hx" tabindex="0" role="button" data-id="${esc(r.id)}" aria-label="${esc(r.name)}"><title>${esc(r.name)}</title>`+
-    `<image href="m/${esc(r.id)}.jpg" x="${cx-R}" y="${cy-H/2}" width="${2*R}" height="${H}" preserveAspectRatio="none" clip-path="url(#hexclip)"/>`+
-    `<polygon class="edge" points="${pts(cx,cy)}"/>`+
-    `<text x="${cx}" y="${cy-(lines.length-1)*15+9}">${lines.map((l,i)=>`<tspan x="${cx}" dy="${i?30:0}">${esc(l)}</tspan>`).join("")}</text></g>`}).join("");
- svg.querySelectorAll(".hx").forEach(g=>{
-  g.addEventListener("click",()=>selectRegion(g.dataset.id));
-  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectRegion(g.dataset.id)}});
-  g.addEventListener("pointerenter",()=>{$("wlabel").textContent=regionName(g.dataset.id)});
-  g.addEventListener("focus",()=>{$("wlabel").textContent=regionName(g.dataset.id)})});
- markWorld()}
-function markWorld(){const cur=MP.g?hexIdAt(MP.g.x,MP.g.y):MP.rg;$("wsvg").querySelectorAll(".hx").forEach(g=>g.classList.toggle("cur",g.dataset.id===cur))}
-function openWorld(){markWorld();$("wlabel").textContent="Pick a region";$("world").hidden=false;const c=$("wsvg").querySelector(".hx.cur")||$("wsvg").querySelector(".hx");c&&c.focus({preventScroll:true})}
-function closeWorld(){$("world").hidden=true}
-function selectRegion(id){ // the map is one continuous world: picking a region just moves the view there
- closeWorld();if(!REG){MP.rg=id;loadRegion(id);return}
- ensureRegion(id,true);if(!MW)sizeMap();const o=offOf(id),W=Math.max(200,MW-(document.body.classList.contains("bkopen")?$("bk").offsetWidth:0));
- view.z=Math.min(W/1024,MH/888)*0.95;const [sx,sy]=[((o.x+HEXW/2)/PX)*view.z,((o.y+HEXH/2)/PX)*view.z];view.x=W/2-sx;view.y=MH/2-sy;
- if(view3)setView(false);draw()}
 function whereName(p){const id=p?hexIdAt(p.x,p.y):null;return id?regionName(id):"–"}
 function ensureDetail(p){ // 1 m heights for the regions the gun and target stand in
  const id=p&&hexIdAt(p.x,p.y);if(!id)return;const R=ensureRegion(id,true);
  if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump()}).catch(()=>{})}
-$("rgBtn").addEventListener("click",()=>{if(mode!=="map")setMode("map");openWorld()});
-$("wmap").addEventListener("click",openWorld);$("wclose").addEventListener("click",closeWorld);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("world").hidden)closeWorld()});
 fetch("regions.json").then(r=>r.json()).then(j=>{
  REGIONS=j.regions;if(!REGIONS.some(r=>r.id===MP.rg))MP.rg=REGIONS[0].id;GRID={};for(const r of REGIONS)GRID[r.gx+","+r.gy]=r.id;
- $("rgName").textContent=regionName(MP.rg);buildWorld();loadRegion(MP.rg);
- if(!saved.rg)openWorld(); // first visit: start from the world map
+ $("rgName").textContent=regionName(MP.rg);loadRegion(MP.rg);
 }).catch(()=>{$("mmsg").textContent="Couldn't load the region list."});
 
 /* ---------- wind compass ---------- */
@@ -609,7 +574,11 @@ function calInfo(){
  $("clr").addEventListener("click",()=>{MP.imp=[];show()});logWire();
 }
 let BKRG=null;
+let lastG=null;
 function show(){
+ // gun moved far past the target's reach: drop the target, so the 3D block does not stretch over half the world
+ if(MP.g&&MP.t&&lastG&&(MP.g.x!==lastG.x||MP.g.y!==lastG.y)){const w=wpn();if(Math.hypot(MP.t.x-MP.g.x,MP.t.y-MP.g.y)>Math.max(2*w.mx,w.mx+300))MP.t=null}
+ lastG=MP.g?{...MP.g}:null;
  save();specs();
  if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t);$("rgName").textContent=MP.g?(MP.t&&whereName(MP.t)!==whereName(MP.g)?`${whereName(MP.g)} → ${whereName(MP.t)}`:whereName(MP.g)):whereName({x:0,y:0})}
  for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
@@ -861,7 +830,7 @@ function draw(){
  mx.clearRect(0,0,MW,MH);
  if(!REG)return;
  const hexPath=(ox,oy)=>{mx.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>{const [sx,sy]=w2s(ox+a*HEXW/4,oy+b*HEXH/2);mx[i?"lineTo":"moveTo"](sx,sy)});mx.closePath()};
- mx.imageSmoothingEnabled=view.z<2;const labels=[];
+ mx.imageSmoothingEnabled=view.z<(mapDet?4:2);const labels=[];
  for(const r of REGIONS){const o=offOf(r.id),[x0,y0]=w2s(o.x-HEXW/2,o.y-HEXH/2),ww=1024*view.z,hh=888*view.z;
   if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
   const Rg=r.id===MP.rg?REG:ensureRegion(r.id,false);
@@ -1371,6 +1340,7 @@ for(const el of [mfig,fig]){ // a click on the small preview swaps the views
  el.addEventListener("pointerdown",sw,true);el.addEventListener("wheel",sw,{capture:true,passive:false});el.addEventListener("contextmenu",sw,true)}
 $("v2").addEventListener("click",()=>setView(false));$("v3").addEventListener("click",()=>setView(true));$("pBtn").addEventListener("click",togglePanel);
 $("nmBtn").addEventListener("click",()=>setNames(!namesOn));$("nmBtn").setAttribute("aria-pressed",namesOn);
+$("mdBtn").addEventListener("click",()=>setMapDet(!mapDet));$("mdBtn").setAttribute("aria-pressed",mapDet);
 $("bkClose").addEventListener("click",()=>setBk(false));
 const help=on=>{$("help").hidden=!on};$("helpBtn").addEventListener("click",()=>help(true));$("helpX").addEventListener("click",()=>help(false));
 document.addEventListener("keydown",e=>{
@@ -1381,7 +1351,7 @@ document.addEventListener("keydown",e=>{
  const wl=v=>{$("ws").value=v;show()},wd=d=>{$("wd").value=((Math.round(num("wd"))+d)%360+360)%360;show()};
  const wpStep=d=>{const s=$("wp"),n=s.options.length;s.selectedIndex=(s.selectedIndex+d+n)%n;s.dispatchEvent(new Event("change",{bubbles:true}))};
  const act={m:()=>setView(!view3),Tab:togglePanel,g:()=>setTool(MP.tool==="g"?"":"g"),i:()=>setTool(MP.tool==="i"?"":"i"),r:()=>setTool(MP.tool==="r"?"":"r"),
-  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),w:()=>{if(mode!=="map")setMode("map");$("world").hidden?openWorld():closeWorld()},
+  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&setMapDet(!mapDet),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
   ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
  if(/^[0-5]$/.test(k))act.w0=()=>wl(k);const fn=/^[0-5]$/.test(k)?act.w0:act[k];
