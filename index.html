@@ -785,7 +785,7 @@ let bkG=null;
 /* the game's own bunker parts (b/bunker.bin, hmrip bparts): walls on open edges, corners, earth berms, roofs or garrison tops, per tier */
 let BPARTS=null,pBP=null;
 function loadBParts(){if(!pBP)pBP=Promise.all([fetch("b/bunker.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),fetch("b/bunker.json").then(r=>r.json())])
- .then(([buf,names])=>{const g=parseBLib(buf);BPARTS={};names.forEach((n,i)=>{if(g[i])BPARTS[n]=g[i]});bk3D()}).catch(()=>{BPARTS={}});return pBP}
+ .then(([buf,names])=>loadTexArr("b/bunkertex.jpg",256).then(arr=>{bkMat().userData.tarr.value=arr;const g=parseBLib(buf);BPARTS={};names.forEach((n,i)=>{if(g[i])BPARTS[n]=g[i]});bk3D()})).catch(()=>{BPARTS={}});return pBP}
 const BK_EDGE=[[0,1,0,1,0],[0,-1,0,-1,180],[1,0,1,0,-90],[-1,0,-1,0,90]],BK_CORN=[[1,1,0],[1,-1,-90],[-1,-1,180],[-1,1,90]]; // [di,dj,du,dv,yaw]: open edge → wall facing out
 function bkParts(n,c,put){ // which parts make up one cell, from its kind, tier and which neighbours it has
  const T=c.t+1,P=k=>BPARTS[k]?k:null,occ=n.occ||(n.occ=new Set(n.cells.map(q=>q.i+","+q.j))),has=(di,dj)=>occ.has((c.i+di)+","+(c.j+dj)),h=CELL/2;
@@ -987,8 +987,22 @@ function procH(x,n,pts,sig){
 }
 function tag(txt,cls){const t=document.createElement("div");t.className="tag "+(cls||"");t.textContent=txt;fig.appendChild(t);return t}
 /* texture: map art (or a ground tint) with hillshade and contour lines baked in */
+/* fine grain over the ground: a tiling noise at two scales multiplies the map colour, so close views do not look smeared */
+let DETAIL=null;
+function detailTex(){if(DETAIL)return DETAIL;const n=256,c=document.createElement("canvas");c.width=c.height=n;const g=c.getContext("2d"),im=g.createImageData(n,n);
+ const rnd=(x,y)=>{const v=Math.sin((x%n)*127.1+(y%n)*311.7)*43758.5453;return v-Math.floor(v)};
+ const vn=(x,y,f)=>{const X=x*f/n,Y=y*f/n,ix=Math.floor(X),iy=Math.floor(Y),tx=X-ix,ty=Y-iy,w=f,
+   a=rnd(ix%w,iy%w),b=rnd((ix+1)%w,iy%w),c2=rnd(ix%w,(iy+1)%w),d=rnd((ix+1)%w,(iy+1)%w),sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);return a+(b-a)*sx+(c2-a)*sy+(a-b-c2+d)*sx*sy};
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=0.45*vn(x,y,8)+0.3*vn(x,y,32)+0.25*vn(x,y,128),q=(y*n+x)*4;im.data[q]=im.data[q+1]=im.data[q+2]=Math.round(v*255);im.data[q+3]=255}
+ g.putImageData(im,0,0);DETAIL=new THREE.CanvasTexture(c);DETAIL.wrapS=DETAIL.wrapT=THREE.RepeatWrapping;DETAIL.anisotropy=8;return DETAIL}
+function groundMat(map){const m=new THREE.MeshLambertMaterial({map});
+ m.onBeforeCompile=sh=>{sh.uniforms.dtex={value:detailTex()};
+  sh.vertexShader="varying vec2 vWp;\n"+sh.vertexShader.replace("#include <worldpos_vertex>","#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xz;");
+  sh.fragmentShader="uniform sampler2D dtex;\nvarying vec2 vWp;\n"+sh.fragmentShader.replace("#include <map_fragment>",
+   "#include <map_fragment>\nfloat dd=texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4;diffuseColor.rgb*=0.8+0.4*dd;")};
+ return m}
 function makeTex(H,cx,cn,span,img){
- const N=span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+ const N=span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
  if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
   for(const [id,Rg] of RS){if(!Rg.img)continue;const o=offOf(id);if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
@@ -1027,11 +1041,11 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
  const prev=terr&&terr.userData.span?{cx:terr.userData.cx,cn:terr.userData.cn}:null;
  if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
  terr=new THREE.Group();terr.userData={cx,cn,span,lo:!!quick,prev};
- const seg=quick?Math.min(140,Math.round(span/6)):Math.min(420,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
+ const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
  let lo=1e9;
  for(let i=0;i<pa.count;i++){const h=H(pa.getX(i)+cx,pa.getY(i)+cn);pa.setZ(i,h*ex);lo=Math.min(lo,h)}
  geo.computeVertexNormals();
- const top=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:makeTex(H,cx,cn,span,img)}));terrTop=top;
+ const top=new THREE.Mesh(geo,groundMat(makeTex(H,cx,cn,span,img)));terrTop=top;
  top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
  // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
  const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
@@ -1048,17 +1062,31 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
    and uint16 triangles; expanded here to flat-shaded, vertex-coloured geometry shared by every region */
 const BLD_ON=true; // real building models (o/ leaves these buildings out of its boxes)
 let BLIB=null,pBLIB=null,BMAT=null;
-function loadBLib(){if(!pBLIB)pBLIB=fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>{BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
-function bldMat(){if(!BMAT){BMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}); /* roofs and some walls are single-sided in the game */BMAT.userData.keep=true}return BMAT}
-let BKMAT=null;function bkMat(){if(!BKMAT){BKMAT=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});BKMAT.userData.keep=true}return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
+function loadBLib(){if(!pBLIB)pBLIB=Promise.all([fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("b/libtex.jpg",128)]).then(([buf,arr])=>{bldMat().userData.tarr.value=arr;BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
+/* the game's surface textures: an atlas image (cells of px, 16 to a row, written by hmrip) cut into a texture array, so each
+   cell repeats on its own (walls and roofs tile their textures many times) */
+function loadTexArr(src,px){return loadImg(src).then(im=>{const cv=document.createElement("canvas");cv.width=im.width;cv.height=im.height;const c=cv.getContext("2d");c.drawImage(im,0,0);
+ const cols=im.width/px,n=cols*(im.height/px),data=new Uint8Array(px*px*4*n);
+ for(let i=0;i<n;i++)data.set(c.getImageData(i%cols*px,Math.floor(i/cols)*px,px,px).data,i*px*px*4);
+ const t=new THREE.DataTexture2DArray(data,px,px,n);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t})}
+// Lambert with the texture array: attribute tuv = (u, v, layer), layer < 0 = plain vertex colour
+function texMat(){const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});m.userData.keep=true;m.userData.tarr={value:null};
+ m.onBeforeCompile=sh=>{sh.uniforms.tarr=m.userData.tarr;
+  sh.vertexShader="attribute vec3 tuv;\nvarying vec3 vTuv;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvTuv=tuv;");
+  sh.fragmentShader="precision highp sampler2DArray;\nuniform sampler2DArray tarr;\nvarying vec3 vTuv;\n"+sh.fragmentShader.replace("#include <map_fragment>",
+   "if(vTuv.z>-0.5){vec3 tc=texture(tarr,vec3(vTuv.xy,floor(vTuv.z+0.5))).rgb;diffuseColor.rgb*=min(vec3(1.),pow(tc,vec3(0.8))*1.25);}")};
+ return m}
+function bldMat(){if(!BMAT)BMAT=texMat();return BMAT} // both sides: roofs and some walls are single-sided in the game
+let BKMAT=null;function bkMat(){if(!BKMAT)BKMAT=texMat();return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
 function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,true);o+=4;const out=[];
- for(let m=0;m<n;m++){const ns=d.getUint16(o,true);o+=2;const pos=[],col=[];
+ for(let m=0;m<n;m++){const ns=d.getUint16(o,true);o+=2;const pos=[],col=[],tuv=[];
   for(let s=0;s<ns;s++){const lift=c=>Math.min(1,Math.pow(c/255,0.8)*1.15); // texture averages run dark once lit: lift them a little
-   const r=lift(d.getUint8(o)),g=lift(d.getUint8(o+1)),b=lift(d.getUint8(o+2));o+=4;const nv=d.getUint16(o,true);o+=2;const nt=d.getUint32(o,true);o+=4;
-   const V=new Int16Array(buf.slice(o,o+nv*6));o+=nv*6;const T=new Uint16Array(buf.slice(o,o+nt*6));o+=nt*6;
-   for(let i=0;i<T.length;i++){const v=T[i]*3;pos.push(V[v]*.04,V[v+1]*.04,V[v+2]*.04);col.push(r,g,b)}}
+   let r=lift(d.getUint8(o)),g=lift(d.getUint8(o+1)),b=lift(d.getUint8(o+2));const fl=d.getUint8(o+3);o+=4;let tx=-1;if(fl&1){tx=d.getUint16(o,true);o+=2;r=g=b=1}
+   const nv=d.getUint16(o,true);o+=2;const nt=d.getUint32(o,true);o+=4;
+   const V=new Int16Array(buf.slice(o,o+nv*6));o+=nv*6;const T=new Uint16Array(buf.slice(o,o+nt*6));o+=nt*6;let U=null;if(fl&1){U=new Int16Array(buf.slice(o,o+nt*12));o+=nt*12}
+   for(let i=0;i<T.length;i++){const v=T[i]*3;pos.push(V[v]*.04,V[v+1]*.04,V[v+2]*.04);col.push(r,g,b);U?tuv.push(U[i*2]/1024,U[i*2+1]/1024,tx):tuv.push(0,0,-1)}}
   if(!pos.length){out.push(null);continue}
-  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.setAttribute("tuv",new THREE.Float32BufferAttribute(tuv,3));
   g.computeVertexNormals();g.userData.keep=true;out.push(g)} // unindexed: each face gets its own normal, a crisp faceted look
  return out}
 /* trees, rocks and structures placed in the region (from the game's level file), drawn as simple instanced shapes */
