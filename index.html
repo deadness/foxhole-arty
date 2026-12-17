@@ -528,7 +528,14 @@ function solve(G,hG,T,hT,w,b){
 }
 /* where the gun can actually hit: march out along 180 bearings and keep the stretches whose dial range is within min..max */
 let ENV=null,ENVF=null,envKey="",heOn=false;try{heOn=localStorage.getItem("fhHE")==="1"}catch(e){}
-function envelope(fast){ // fast: coarse pass used live while the gun is dragged
+let envT=0;
+function envelope(fast){ // fast: while the gun is dragged. Thousands of range solutions take ~100 ms, too slow for every mouse move:
+ // the reach goes away while the gun moves and a coarse one comes back once the drag pauses
+ clearTimeout(envT);
+ if(fast&&mode==="map"&&REG&&MP.g){if(ENV&&(ENV.G.e!==MP.g.x||ENV.G.n!==-MP.g.y)){ENV=null;ENVF=null;envKey=""}
+  envT=setTimeout(()=>{envelope0(true);draw()},150);return}
+ envelope0(fast)}
+function envelope0(fast){
  if(mode!=="map"||!REG||!MP.g){ENV=null;return}
  const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,RSGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,$("wm").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
  if(key===envKey)return;envKey=key;
@@ -1018,8 +1025,8 @@ function groundMat(map){const m=new THREE.MeshLambertMaterial({map}),lt=map&&map
  m.customProgramCacheKey=()=>lt?"ground-layers":"ground";
  return m}
 let LTEX=null; // the layer canvas of the last makeTex, handed to groundMat
-function makeTex(H,cx,cn,span,img){LTEX=null;
- const N=span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+function makeTex(H,cx,cn,span,img,quick){LTEX=null;
+ const N=quick?512:span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
  if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
   for(const [id,Rg] of RS){if(!Rg.img)continue;const o=offOf(id);if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
@@ -1032,7 +1039,7 @@ function makeTex(H,cx,cn,span,img){LTEX=null;
     g2.drawImage(Rg.gimg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g2.restore()}
    const gd=g2.getImageData(0,0,N,N),a=gd.data,m=mp.data;
    let ld=null,lc=null;const lr=gr.filter(([id,Rg])=>Rg.limg);
-   if(lr.length&&LDET){lc=document.createElement("canvas");lc.width=lc.height=N;const g3=lc.getContext("2d");g3.imageSmoothingEnabled=false;g3.fillStyle="#fff";g3.fillRect(0,0,N,N);
+   if(lr.length&&LDET&&!quick){lc=document.createElement("canvas");lc.width=lc.height=N;const g3=lc.getContext("2d");g3.imageSmoothingEnabled=false;g3.fillStyle="#fff";g3.fillRect(0,0,N,N);
     for(const [id,Rg] of lr){const o=offOf(id);g3.save();g3.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g3[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g3.closePath();g3.clip();
      g3.drawImage(Rg.limg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g3.restore()}
     ld=g3.getImageData(0,0,N,N)}
@@ -1067,7 +1074,7 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
  let lo=1e9;
  for(let i=0;i<pa.count;i++){const h=H(pa.getX(i)+cx,pa.getY(i)+cn);pa.setZ(i,h*ex);lo=Math.min(lo,h)}
  geo.computeVertexNormals();
- const top=new THREE.Mesh(geo,groundMat(makeTex(H,cx,cn,span,img)));terrTop=top;
+ const top=new THREE.Mesh(geo,groundMat(makeTex(H,cx,cn,span,img,quick)));terrTop=top;
  top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
  // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
  const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
