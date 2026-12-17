@@ -433,18 +433,22 @@ function objects(im){const d=pixels(im),n=im.width*im.height,b=new Uint8Array(n*
 function hexCut(img,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.beginPath();
  [[0,.5],[.25,0],[.75,0],[1,.5],[.75,1],[.25,1]].forEach(([u,v],i)=>g[i?"lineTo":"moveTo"](u*w,v*h));g.closePath();g.clip();g.imageSmoothingQuality="high";g.drawImage(img,0,0,w,h);return c}
 let dpend=false;function drawSoon(){if(dpend)return;dpend=true;requestAnimationFrame(()=>{dpend=false;draw()})}
-function rsBump(){RSGEN++;terrKey="";envKey="";showSoon()}
+function rsBump(R){ // a region's data arrived. Only regions near the gun change its reach and the 3D block; the rest (loaded because the
+ // map was panned or the cursor read a height over them) just redraw the 2D map, else every pan would recompute both (~0.7 s)
+ if(R&&MP.g&&REG){const o=offOf(R.id),w=wpn(),reach=Math.max(w.mx*1.7+60,(terr&&terr.userData.span?terr.userData.span:1200)*0.72); // the reach scan and the 3D block around the gun
+  if(Math.hypot(o.x-MP.g.x,o.y-MP.g.y)>HEXW/2+reach){drawSoon();return}}
+ RSGEN++;terrKey="";envKey="";showSoon()}
 function ensureRegion(id,full){ // image first (for drawing), then heights and objects when asked for
  let R=RS.get(id);if(!R){R={id,img:null,px:null,h:null,obj:null,step:2};RS.set(id,R)}
  if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.img=img;R.cutS=hexCut(img,256,222);drawSoon();return R})).catch(()=>{R.pImg=null});
  loadDet(R);
- if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
-  loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});
-  loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump()}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
-  loadImg("g/l/"+id+".png").then(im=>{R.limg=im;rsBump()}).catch(()=>{}); // which layers cover each metre (for the ground detail)
+ if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump(R);
+  loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump(R)}).catch(()=>{});
+  loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump(R)}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
+  loadImg("g/l/"+id+".png").then(im=>{R.limg=im;rsBump(R)}).catch(()=>{}); // which layers cover each metre (for the ground detail)
   loadLDet();
-  if(BLD_ON)loadPLib(),fetch("p/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.prop=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});
-  if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
+  if(BLD_ON)loadPLib(),fetch("p/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.prop=new Int16Array(buf.slice(4));rsBump(R)}}).catch(()=>{});
+  if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump(R)}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
  $("mmsg").textContent="Loading map…";$("mmsg").hidden=false;
@@ -453,7 +457,7 @@ async function loadRegion(id){
   if(MP.rg!==id)return;REG=R;terrKey="";envKey="";
   $("mmsg").hidden=true;fitView();show();
   // detail arrives after: 1 m heights for the 3D view; neighbours' maps and heights load around it
-  if(R.step!==1)loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump()}).catch(()=>{});
+  if(R.step!==1)loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R)}).catch(()=>{});
   for(const r of REGIONS){const o=offOf(r.id);if(r.id!==id&&Math.hypot(o.x,o.y)<HEXW*1.2)ensureRegion(r.id,true)}
  }catch(e){$("mmsg").textContent="Couldn't load region data.";}
 }
@@ -464,7 +468,7 @@ function regionName(id){const r=REGIONS.find(r=>r.id===id);return r?r.name:id}
 function whereName(p){const id=p?hexIdAt(p.x,p.y):null;return id?regionName(id):"–"}
 function ensureDetail(p){ // 1 m heights for the regions the gun and target stand in
  const id=p&&hexIdAt(p.x,p.y);if(!id)return;const R=ensureRegion(id,true);
- if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump()}).catch(()=>{})}
+ if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R)}).catch(()=>{})}
 fetch("regions.json").then(r=>r.json()).then(j=>{
  REGIONS=j.regions;if(!REGIONS.some(r=>r.id===MP.rg))MP.rg=REGIONS[0].id;GRID={};for(const r of REGIONS)GRID[r.gx+","+r.gy]=r.id;
  loadRegion(MP.rg);
