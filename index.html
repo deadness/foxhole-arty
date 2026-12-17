@@ -382,7 +382,7 @@ let REG=null;
 const HEXW=2184,HEXH=2184*888/1024,PX=HEXW/1024;
 /* Every hex sits on the game's axial grid: centre x = gx·¾·width, y = (gy + gx⁄2)·height. Coordinates are metres in the
    current region's frame (x east, y south, origin = its centre) and carry on past its edge into the neighbours. */
-const RS=new Map();let RSGEN=0,GRID={};
+const RS=new Map();let RSGEN=0,HGEN=0,GRID={}; // RSGEN: any region data near the gun arrived; HGEN: heights arrived (the reach needs nothing else)
 const hexC=id=>{const r=REGIONS.find(r=>r.id===id);return r?{x:r.gx*0.75*HEXW,y:(r.gy+r.gx/2)*HEXH}:{x:0,y:0}};
 function offOf(id){const a=hexC(id),b=hexC(MP.rg);return {x:a.x-b.x,y:a.y-b.y}}
 const inHex=(x,y)=>Math.abs(y)<=HEXH/2&&Math.abs(x)<=HEXW/2-Math.abs(y)*(HEXW/2)/HEXH;
@@ -400,11 +400,13 @@ function hAt(x,y){ // metres in the current frame; neighbouring regions' heights
  const o=regAt(x,y);if(!o)return 0;return hIn(o.R,o.lx,o.ly)}
 function hIn(REG,x,y){
  const st=REG.step,fx=(x+HEXW/2)/st-0.5,fy=(y+HEXH/2)/st-0.5,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
- const g=(i,j)=>(i<0||j<0||i>=REG.hw||j>=REG.hh)?NaN:REG.h[j*REG.hw+i];
- let a=g(ix,iy),b=g(ix+1,iy),c=g(ix,iy+1),d=g(ix+1,iy+1);
- const v=[a,b,c,d].filter(isFinite);if(!v.length)return 0;
- const m=v.reduce((p,q)=>p+q,0)/v.length;
- a=isFinite(a)?a:m;b=isFinite(b)?b:m;c=isFinite(c)?c:m;d=isFinite(d)?d:m;
+ const W=REG.hw,Hh=REG.hh,Hd=REG.h;let a,b,c,d;
+ if(ix>=0&&iy>=0&&ix+1<W&&iy+1<Hh){const k=iy*W+ix;a=Hd[k];b=Hd[k+1];c=Hd[k+W];d=Hd[k+W+1]} // inside the grid: no checks per corner (millions of calls per 3D build)
+ else{const g=(i,j)=>(i<0||j<0||i>=W||j>=Hh)?NaN:Hd[j*W+i];a=g(ix,iy);b=g(ix+1,iy);c=g(ix,iy+1);d=g(ix+1,iy+1)}
+ if(!(isFinite(a)&&isFinite(b)&&isFinite(c)&&isFinite(d))){
+  const v=[a,b,c,d].filter(isFinite);if(!v.length)return 0;
+  const m=v.reduce((p,q)=>p+q,0)/v.length;
+  a=isFinite(a)?a:m;b=isFinite(b)?b:m;c=isFinite(c)?c:m;d=isFinite(d)?d:m}
  const h=(a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty;
  if(h<0&&(h<-4||waterIn(REG,x,y)))return 0; // shells burst on the water surface, not the river or sea bed
  return h;
@@ -433,21 +435,21 @@ function objects(im){const d=pixels(im),n=im.width*im.height,b=new Uint8Array(n*
 function hexCut(img,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.beginPath();
  [[0,.5],[.25,0],[.75,0],[1,.5],[.75,1],[.25,1]].forEach(([u,v],i)=>g[i?"lineTo":"moveTo"](u*w,v*h));g.closePath();g.clip();g.imageSmoothingQuality="high";g.drawImage(img,0,0,w,h);return c}
 let dpend=false;function drawSoon(){if(dpend)return;dpend=true;requestAnimationFrame(()=>{dpend=false;draw()})}
-function rsBump(R){ // a region's data arrived. Only regions near the gun change its reach and the 3D block; the rest (loaded because the
+function rsBump(R,heights){ // heights: this load changes heights (the reach depends on nothing else) // a region's data arrived. Only regions near the gun change its reach and the 3D block; the rest (loaded because the
  // map was panned or the cursor read a height over them) just redraw the 2D map, else every pan would recompute both (~0.7 s)
  if(R&&MP.g&&REG){const o=offOf(R.id),w=wpn(),reach=Math.max(w.mx*1.7+60,(terr&&terr.userData.span?terr.userData.span:1200)*0.72); // the reach scan and the 3D block around the gun
   if(Math.hypot(o.x-MP.g.x,o.y-MP.g.y)>HEXW/2+reach){drawSoon();return}}
- RSGEN++;terrKey="";envKey="";showSoon()}
+ RSGEN++;terrKey="";if(heights){HGEN++;envKey=""}showSoon()}
 function ensureRegion(id,full){ // image first (for drawing), then heights and objects when asked for
  let R=RS.get(id);if(!R){R={id,img:null,px:null,h:null,obj:null,step:2};RS.set(id,R)}
  if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.img=img;R.cutS=hexCut(img,256,222);drawSoon();return R})).catch(()=>{R.pImg=null});
  loadDet(R);
- if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump(R);
-  loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump(R)}).catch(()=>{});
+ if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump(R,1);
   loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump(R)}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
   loadImg("g/l/"+id+".png").then(im=>{R.limg=im;rsBump(R)}).catch(()=>{}); // which layers cover each metre (for the ground detail)
   loadLDet();
-  if(BLD_ON)loadPLib(),fetch("p/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.prop=new Int16Array(buf.slice(4));rsBump(R)}}).catch(()=>{});
+  const oldObj=()=>loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump(R)}).catch(()=>{}); // stand-in trees and boxes: only where the real models are missing
+  if(BLD_ON)loadPLib(),fetch("p/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.prop=new Int16Array(buf.slice(4));rsBump(R)}else oldObj()}).catch(oldObj);else oldObj();
   if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump(R)}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
@@ -457,7 +459,7 @@ async function loadRegion(id){
   if(MP.rg!==id)return;REG=R;terrKey="";envKey="";
   $("mmsg").hidden=true;fitView();show();
   // detail arrives after: 1 m heights for the 3D view; neighbours' maps and heights load around it
-  if(R.step!==1)loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R)}).catch(()=>{});
+  if(R.step!==1)loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R,1)}).catch(()=>{});
   for(const r of REGIONS){const o=offOf(r.id);if(r.id!==id&&Math.hypot(o.x,o.y)<HEXW*1.2)ensureRegion(r.id,true)}
  }catch(e){$("mmsg").textContent="Couldn't load region data.";}
 }
@@ -468,7 +470,7 @@ function regionName(id){const r=REGIONS.find(r=>r.id===id);return r?r.name:id}
 function whereName(p){const id=p?hexIdAt(p.x,p.y):null;return id?regionName(id):"–"}
 function ensureDetail(p){ // 1 m heights for the regions the gun and target stand in
  const id=p&&hexIdAt(p.x,p.y);if(!id)return;const R=ensureRegion(id,true);
- if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R)}).catch(()=>{})}
+ if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R,1)}).catch(()=>{})}
 fetch("regions.json").then(r=>r.json()).then(j=>{
  REGIONS=j.regions;if(!REGIONS.some(r=>r.id===MP.rg))MP.rg=REGIONS[0].id;GRID={};for(const r of REGIONS)GRID[r.gx+","+r.gy]=r.id;
  loadRegion(MP.rg);
@@ -498,14 +500,15 @@ function regionGuns(){if(!cgOn||!REG)return [];const out=[];
  for(const [id,R] of RS){if(!R.h&&R!==REG)continue;const o=offOf(id);for(const c of CG[id]||[])out.push({...c,x:c.x+o.x,y:c.y+o.y})}return out}
 
 /* ---------- calculation ---------- */
-function windAt(dAim,w){ // drift vector (e,n) for an aim distance
- const scale=$("wm").value==="range";
+function windParams(){return {scale:$("wm").value==="range",wk:num("wk"),ws:num("ws"),wd:num("wd")}}
+function windAt(dAim,w,P){ // drift vector (e,n) for an aim distance. P: windParams() read once by callers that solve thousands of points
+ P=P||windParams();const scale=P.scale;
  if(mode==="map"&&MP.imp.length){ // measured drift from impacts, normalised to 1 m (range model) or absolute
   let e=0,n=0;for(const o of MP.imp){const f=scale?1/Math.max(1,o.d):1;e+=(o.x-o.ax)*f;n+=-(o.y-o.ay)*f}
   e/=MP.imp.length;n/=MP.imp.length;const k=scale?dAim:1;return {e:e*k,n:n*k,src:"impacts"};
  }
- const mag=num("wk")*Math.max(0,Math.min(5,num("ws")))*(scale?dAim/w.mx:1); // level × drift per level (× distance/max range)
- const p=pos(mag,num("wd"));return {e:p.e,n:p.n,src:"wind"};
+ const mag=P.wk*Math.max(0,Math.min(5,P.ws))*(scale?dAim/w.mx:1); // level × drift per level (× distance/max range)
+ const p=pos(mag,P.wd);return {e:p.e,n:p.n,src:"wind"};
 }
 function calc(){
  const w=wpn();let G,T,hG,hT,hS=0,self=false;
@@ -521,9 +524,9 @@ function calc(){
 }
 function ballistics(){const th=Math.max(15,Math.min(80,num("an")||45))*rad;return {th,tn:Math.tan(th),hc:$("hc").checked,cf:num("cf")}}
 /* fire solution for one gun/target pair: wind-shifted aim point, then the dial range (height-corrected if enabled) */
-function solve(G,hG,T,hT,w,b){
+function solve(G,hG,T,hT,w,b,P){
  let A={...T},D={e:0,n:0,src:"wind"};const nb=w.c==="Intelligence";if(nb)b={...b,hc:false,cf:0};
- for(let i=0;i<(nb?0:5);i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w);A={e:T.e-D.e,n:T.n-D.n}}
+ for(let i=0;i<(nb?0:5);i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w,P);A={e:T.e-D.e,n:T.n-D.n}}
  const V={e:A.e-G.e,n:A.n-G.n},d=Math.hypot(V.e,V.n),az=((Math.atan2(V.e,V.n)/rad)+360)%360;
  const dh=hT-hG,den=1-dh/(d*b.tn),Rh=den>0&&d>0?d/den:NaN;
  const R=(b.hc?Rh:d)+b.cf;
@@ -541,14 +544,14 @@ function envelope(fast){ // fast: while the gun is dragged. Thousands of range s
  envelope0(fast)}
 function envelope0(fast){
  if(mode!=="map"||!REG||!MP.g){ENV=null;return}
- const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,RSGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,$("wm").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
+ const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,$("wm").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
  if(key===envKey)return;envKey=key;
  const G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),NR=fast?60:180,far=w.mx*1.7+60,step=fast?Math.max(2,w.mx/55):Math.max(1,w.mx/250);
- const scan=bb=>{const rays=[];
+ const WP=windParams(),scan=bb=>{const rays=[];
   for(let k=0;k<NR;k++){
    const a=k/NR*2*Math.PI,se=Math.sin(a),cn=Math.cos(a),segs=[];let start=-1;
    for(let r=step;r<=far;r+=step){
-    const T={e:G.e+se*r,n:G.n+cn*r},R=solve(G,hG,T,hAt(T.e,-T.n),w,bb).R,ok=isFinite(R)&&R>=w.mn&&R<=w.mx;
+    const T={e:G.e+se*r,n:G.n+cn*r},R=solve(G,hG,T,hAt(T.e,-T.n),w,bb,WP).R,ok=isFinite(R)&&R>=w.mn&&R<=w.mx;
     if(ok&&start<0)start=r;else if(!ok&&start>=0){segs.push([start,r]);start=-1}
    }
    if(start>=0)segs.push([start,far]);rays.push(segs)}
@@ -1014,19 +1017,22 @@ function detailTex(){if(DETAIL)return DETAIL;const n=256,c=document.createElemen
    the baked colour, so the map colour holds on average and close views show grass blades, stones and ruts. */
 let LDET=null,pLDET=null;const LTILE=4;
 function loadLDet(){if(!pLDET)pLDET=loadTexArr("g/ld.jpg",256).then(t=>{LDET=t;rsBump()}).catch(()=>{});return pLDET}
-function groundMat(map){const m=new THREE.MeshLambertMaterial({map}),lt=map&&map.layerTex;
- m.onBeforeCompile=sh=>{sh.uniforms.dtex={value:detailTex()};
-  sh.vertexShader="varying vec2 vWp;\n"+sh.vertexShader.replace("#include <worldpos_vertex>","#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xz;");
-  let frag="uniform sampler2D dtex;\nvarying vec2 vWp;\n";
+function groundMat(map,ex){const m=new THREE.MeshLambertMaterial({map}),lt=map&&map.layerTex,gs=!!(map&&map.gpuShade);
+ m.onBeforeCompile=sh=>{sh.uniforms.dtex={value:detailTex()};sh.uniforms.uEx={value:ex||1};
+  sh.vertexShader="varying vec2 vWp;\nvarying vec3 vWn;\nvarying float vWy;\n"+sh.vertexShader.replace("#include <worldpos_vertex>","#include <worldpos_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.0);vWp=wp4.xz;vWy=wp4.y;vWn=normalize(mat3(modelMatrix)*objectNormal);");
+  let frag="uniform sampler2D dtex;\nuniform float uEx;\nvarying vec2 vWp;\nvarying vec3 vWn;\nvarying float vWy;\n";
+  // relief shading from the north-west and light 10 m contours, as the 2D map draws them (formerly baked into the texture on the CPU)
+  const shade=gs?"float shd=0.42+0.78*max(0.,dot(normalize(vWn),normalize(vec3(-0.55,0.63,-0.55))));float hh=vWy/uEx;"+
+   "float cl=abs(fract(hh/10.+0.5)-0.5)*10./max(fwidth(hh),1e-4);shd*=mix(0.8,1.,clamp(cl,0.,1.));diffuseColor.rgb*=shd;":"";
   if(lt){sh.uniforms.ltex={value:lt};sh.uniforms.ldet={value:LDET};sh.uniforms.lsize={value:lt.size};
    frag+="precision highp sampler2DArray;\nuniform sampler2D ltex;\nuniform sampler2DArray ldet;\nuniform float lsize;\n"+
     "vec3 lcol(vec2 c,vec2 tc){vec3 L=texture2D(ltex,(c+0.5)/lsize).rgb*255.0;if(L.x>254.5)return vec3(0.82+0.36*(texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4));"+
     "vec3 a=texture(ldet,vec3(tc,floor(L.x+0.5))).rgb,b=texture(ldet,vec3(tc,floor(L.y+0.5))).rgb;vec3 d=mix(b,a,L.z/255.0)*2.0;return mix(vec3(dot(d,vec3(0.3,0.59,0.11))),d,0.3);}\n"}
   sh.fragmentShader=frag+sh.fragmentShader.replace("#include <map_fragment>",lt?
    "#include <map_fragment>\nvec2 tp=vUv*lsize-0.5,bp=floor(tp),fp=tp-bp,tc=vWp/"+LTILE.toFixed(1)+";"+
-   "vec3 dl=mix(mix(lcol(bp,tc),lcol(bp+vec2(1.,0.),tc),fp.x),mix(lcol(bp+vec2(0.,1.),tc),lcol(bp+vec2(1.,1.),tc),fp.x),fp.y);diffuseColor.rgb*=clamp(dl,0.,1.8);":
-   "#include <map_fragment>\nfloat dd=texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4;diffuseColor.rgb*=0.8+0.4*dd;")};
- m.customProgramCacheKey=()=>lt?"ground-layers":"ground";
+   "vec3 dl=mix(mix(lcol(bp,tc),lcol(bp+vec2(1.,0.),tc),fp.x),mix(lcol(bp+vec2(0.,1.),tc),lcol(bp+vec2(1.,1.),tc),fp.x),fp.y);float far=smoothstep(0.025,0.1,max(length(dFdx(tc)),length(dFdy(tc))));diffuseColor.rgb*=clamp(mix(dl,vec3(1.),far),0.,1.8);"+shade:
+   "#include <map_fragment>\nfloat dd=texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4;diffuseColor.rgb*=0.8+0.4*dd;"+shade)};
+ m.customProgramCacheKey=()=>(lt?"ground-layers":"ground")+(gs?"-shade":"");
  return m}
 let LTEX=null; // the layer canvas of the last makeTex, handed to groundMat
 function makeTex(H,cx,cn,span,img,quick){LTEX=null;
@@ -1052,6 +1058,7 @@ function makeTex(H,cx,cn,span,img,quick){LTEX=null;
     if(water||empty){if(ld){ld.data[q]=ld.data[q+1]=255}continue}m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
    g.putImageData(mp,0,0);
    if(ld){lc.getContext("2d").putImageData(ld,0,0);LTEX=new THREE.CanvasTexture(lc);LTEX.magFilter=LTEX.minFilter=THREE.NearestFilter;LTEX.generateMipmaps=false;LTEX.size=N}}}
+ if(img){const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.layerTex=LTEX;t.gpuShade=true;return t} // relief shading and contours: groundMat, per pixel on the GPU
  const id=g.getImageData(0,0,N,N),p=id.data,Q=N>1024?2:1,GN=N/Q,M=GN+2,hs=new Float32Array(M*M),st=span/GN; // shading at half the texture resolution: a quarter of the height lookups
  for(let j=0;j<M;j++)for(let i=0;i<M;i++)hs[j*M+i]=H(cx-span/2+(i-0.5)*st,cn+span/2-(j-0.5)*st);
  let lo=1e9,hi=-1e9;for(const v of hs){lo=Math.min(lo,v);hi=Math.max(hi,v)}
@@ -1075,10 +1082,13 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
  if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){if(o.material.map){o.material.map.layerTex&&o.material.map.layerTex.dispose();o.material.map.dispose()}o.material.dispose()}})}
  terr=new THREE.Group();terr.userData={cx,cn,span,lo:!!quick,prev};
  const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
- let lo=1e9;
- for(let i=0;i<pa.count;i++){const h=H(pa.getX(i)+cx,pa.getY(i)+cn);pa.setZ(i,h*ex);lo=Math.min(lo,h)}
- geo.computeVertexNormals();
- const top=new THREE.Mesh(geo,groundMat(makeTex(H,cx,cn,span,img,quick)));terrTop=top;
+ let lo=1e9;const q1=seg+1,P=pa.array,Nm=geo.attributes.normal.array,dd=span/seg;
+ for(let i=0;i<pa.count;i++){const h=H(P[i*3]+cx,P[i*3+1]+cn);P[i*3+2]=h*ex;if(h<lo)lo=h}
+ // normals straight from the height grid (central differences): much faster than computeVertexNormals on a million vertices
+ for(let j=0;j<q1;j++)for(let i=0;i<q1;i++){const k=j*q1+i,zl=P[(i>0?k-1:k)*3+2],zr=P[(i<seg?k+1:k)*3+2],zu=P[(j>0?k-q1:k)*3+2],zd=P[(j<seg?k+q1:k)*3+2];
+  const nx=-(zr-zl)/(((i>0)+(i<seg))*dd),ny=(zd-zu)/(((j>0)+(j<seg))*dd),l=Math.hypot(nx,ny,1);Nm[k*3]=nx/l;Nm[k*3+1]=ny/l;Nm[k*3+2]=1/l}
+ pa.needsUpdate=true;geo.attributes.normal.needsUpdate=true;
+ const top=new THREE.Mesh(geo,groundMat(makeTex(H,cx,cn,span,img,quick),ex));terrTop=top;
  top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
  // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
  const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
@@ -1130,9 +1140,9 @@ function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,
  return out}
 /* trees, rocks and structures placed in the region (from the game's level file), drawn as simple instanced shapes */
 function addObjects(cx,cn,span,ex){ // objects of every loaded region under the terrain patch, shifted into the current frame
- for(const [id,R] of RS){if(!R.obj)continue;const o=id===MP.rg?{x:0,y:0}:offOf(id);
+ for(const [id,R] of RS){if(!R.obj&&!(R.prop&&PLIB))continue;const o=id===MP.rg?{x:0,y:0}:offOf(id);
   if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
-  const par=new THREE.Group();par.position.set(o.x,0,o.y);terr.add(par);addObjectsOf(R.obj,o.x,o.y,par,cx,cn,span,ex,R)}}
+  const par=new THREE.Group();par.position.set(o.x,0,o.y);terr.add(par);addObjectsOf(R.obj||{trees:[],boxes:[]},o.x,o.y,par,cx,cn,span,ex,R)}}
 function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
  const hAt0=hAt,hL=(x,y)=>hAt0(x+ox,y+oy),own=(x,y)=>inHex(x,y);
  const half=span/2-1,inP=(x,y)=>own(x,y)&&Math.abs(x+ox-cx)<half&&Math.abs(-(y+oy)-cn)<half;
@@ -1283,7 +1293,7 @@ function build(){
  if(isMap){const reach=Math.max(S.w.mx*1.25+60,Math.hypot(T.e-G.e,T.n-G.n)+80);
   tspan=Math.min(2400,Math.ceil(reach*2/100)*100);tcx=Math.round(G.e/50)*50;tcn=Math.round(G.n/50)*50}
  const lo=isDragging&&!!terr;
- const key=[mode,lo?"lo":"hi",isMap?(REG&&REG.id+REG.step+!!REG.obj+"|RS"+RSGEN+"|"):pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|");
+ const key=[mode,lo?"lo":"hi",isMap?(REG&&REG.id+REG.step+!!(REG.obj||REG.prop)+"|RS"+RSGEN+"|"):pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|");
  const far=lo&&isMap&&terr.userData.span&&Math.max(Math.abs(G.e-terr.userData.cx),Math.abs(G.n-terr.userData.cn))>terr.userData.span*0.22; // dragged gun leaving the middle of the block
  if(key!==terrKey&&(!lo||far)){
   const onlyLoads=terr&&key.replace(/|RSd+|/,"|")===terrKey.replace(/|RSd+|/,"|"); // neighbours finished loading: rebuild once, a moment later
