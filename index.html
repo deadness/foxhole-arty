@@ -441,6 +441,8 @@ function ensureRegion(id,full){ // image first (for drawing), then heights and o
  if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump();
   loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump()}).catch(()=>{});
   loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump()}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
+  loadImg("g/l/"+id+".png").then(im=>{R.limg=im;rsBump()}).catch(()=>{}); // which layers cover each metre (for the ground detail)
+  loadLDet();
   if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
@@ -995,13 +997,27 @@ function detailTex(){if(DETAIL)return DETAIL;const n=256,c=document.createElemen
    a=rnd(ix%w,iy%w),b=rnd((ix+1)%w,iy%w),c2=rnd(ix%w,(iy+1)%w),d=rnd((ix+1)%w,(iy+1)%w),sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);return a+(b-a)*sx+(c2-a)*sy+(a-b-c2+d)*sx*sy};
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=0.45*vn(x,y,8)+0.3*vn(x,y,32)+0.25*vn(x,y,128),q=(y*n+x)*4;im.data[q]=im.data[q+1]=im.data[q+2]=Math.round(v*255);im.data[q+3]=255}
  g.putImageData(im,0,0);DETAIL=new THREE.CanvasTexture(c);DETAIL.wrapS=DETAIL.wrapT=THREE.RepeatWrapping;DETAIL.anisotropy=8;return DETAIL}
-function groundMat(map){const m=new THREE.MeshLambertMaterial({map});
+/* ground detail from the game: its landscape layer textures (g/ld.jpg, each divided by its mean so 128 = no change), repeated every
+   LTILE metres and mixed per metre by g/l/<Region>.png (r = strongest layer, g = second, b = share of the strongest). They multiply
+   the baked colour, so the map colour holds on average and close views show grass blades, stones and ruts. */
+let LDET=null,pLDET=null;const LTILE=4;
+function loadLDet(){if(!pLDET)pLDET=loadTexArr("g/ld.jpg",256).then(t=>{LDET=t;rsBump()}).catch(()=>{});return pLDET}
+function groundMat(map){const m=new THREE.MeshLambertMaterial({map}),lt=map&&map.layerTex;
  m.onBeforeCompile=sh=>{sh.uniforms.dtex={value:detailTex()};
   sh.vertexShader="varying vec2 vWp;\n"+sh.vertexShader.replace("#include <worldpos_vertex>","#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xz;");
-  sh.fragmentShader="uniform sampler2D dtex;\nvarying vec2 vWp;\n"+sh.fragmentShader.replace("#include <map_fragment>",
+  let frag="uniform sampler2D dtex;\nvarying vec2 vWp;\n";
+  if(lt){sh.uniforms.ltex={value:lt};sh.uniforms.ldet={value:LDET};sh.uniforms.lsize={value:lt.size};
+   frag+="precision highp sampler2DArray;\nuniform sampler2D ltex;\nuniform sampler2DArray ldet;\nuniform float lsize;\n"+
+    "vec3 lcol(vec2 c,vec2 tc){vec3 L=texture2D(ltex,(c+0.5)/lsize).rgb*255.0;if(L.x>254.5)return vec3(0.82+0.36*(texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4));"+
+    "vec3 a=texture(ldet,vec3(tc,floor(L.x+0.5))).rgb,b=texture(ldet,vec3(tc,floor(L.y+0.5))).rgb;vec3 d=mix(b,a,L.z/255.0)*2.0;return mix(vec3(dot(d,vec3(0.3,0.59,0.11))),d,0.3);}\n"}
+  sh.fragmentShader=frag+sh.fragmentShader.replace("#include <map_fragment>",lt?
+   "#include <map_fragment>\nvec2 tp=vUv*lsize-0.5,bp=floor(tp),fp=tp-bp,tc=vWp/"+LTILE.toFixed(1)+";"+
+   "vec3 dl=mix(mix(lcol(bp,tc),lcol(bp+vec2(1.,0.),tc),fp.x),mix(lcol(bp+vec2(0.,1.),tc),lcol(bp+vec2(1.,1.),tc),fp.x),fp.y);diffuseColor.rgb*=clamp(dl,0.,1.8);":
    "#include <map_fragment>\nfloat dd=texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4;diffuseColor.rgb*=0.8+0.4*dd;")};
+ m.customProgramCacheKey=()=>lt?"ground-layers":"ground";
  return m}
-function makeTex(H,cx,cn,span,img){
+let LTEX=null; // the layer canvas of the last makeTex, handed to groundMat
+function makeTex(H,cx,cn,span,img){LTEX=null;
  const N=span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
  if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
@@ -1014,10 +1030,16 @@ function makeTex(H,cx,cn,span,img){
    for(const [id,Rg] of gr){const o=offOf(id);g2.save();g2.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g2[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g2.closePath();g2.clip();
     g2.drawImage(Rg.gimg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g2.restore()}
    const gd=g2.getImageData(0,0,N,N),a=gd.data,m=mp.data;
+   let ld=null,lc=null;const lr=gr.filter(([id,Rg])=>Rg.limg);
+   if(lr.length&&LDET){lc=document.createElement("canvas");lc.width=lc.height=N;const g3=lc.getContext("2d");g3.imageSmoothingEnabled=false;g3.fillStyle="#fff";g3.fillRect(0,0,N,N);
+    for(const [id,Rg] of lr){const o=offOf(id);g3.save();g3.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g3[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g3.closePath();g3.clip();
+     g3.drawImage(Rg.limg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g3.restore()}
+    ld=g3.getImageData(0,0,N,N)}
    for(let q=0;q<a.length;q+=4){const r=m[q],gg=m[q+1],b=m[q+2],water=(b>r+10&&gg>r+3)||(gg>r+3&&b>=r-1&&r>140),
      empty=a[q+3]<200||Math.abs(a[q]-150)<5&&Math.abs(a[q+1]-150)<5&&Math.abs(a[q+2]-146)<5;
-    if(water||empty)continue;m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
-   g.putImageData(mp,0,0)}}
+    if(water||empty){if(ld){ld.data[q]=ld.data[q+1]=255}continue}m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
+   g.putImageData(mp,0,0);
+   if(ld){lc.getContext("2d").putImageData(ld,0,0);LTEX=new THREE.CanvasTexture(lc);LTEX.magFilter=LTEX.minFilter=THREE.NearestFilter;LTEX.generateMipmaps=false;LTEX.size=N}}}
  const id=g.getImageData(0,0,N,N),p=id.data,Q=N>1024?2:1,GN=N/Q,M=GN+2,hs=new Float32Array(M*M),st=span/GN; // shading at half the texture resolution: a quarter of the height lookups
  for(let j=0;j<M;j++)for(let i=0;i<M;i++)hs[j*M+i]=H(cx-span/2+(i-0.5)*st,cn+span/2-(j-0.5)*st);
  let lo=1e9,hi=-1e9;for(const v of hs){lo=Math.min(lo,v);hi=Math.max(hi,v)}
@@ -1027,19 +1049,18 @@ function makeTex(H,cx,cn,span,img){
   const nl=Math.hypot(dx,dy,1),sh=Math.max(0,(-dx*L[0]-dy*L[1]+L[2])/(nl*lz));
   let f=0.42+0.78*sh;
   const b2=Math.floor(h/2),b10=Math.floor(h/10);
-  if(b10!==Math.floor(hs[k+1]/10)||b10!==Math.floor(hs[k+M]/10))f*=0.55;
-  else if(b2!==Math.floor(hs[k+1]/2)||b2!==Math.floor(hs[k+M]/2))f*=0.8;
+  if(b10!==Math.floor(hs[k+1]/10)||b10!==Math.floor(hs[k+M]/10))f*=0.8; // 10 m contours, light: the ground detail carries the look up close
   F[j*GN+i]=f}
  for(let j=0;j<N;j++){const jr=((j/Q)|0)*GN;for(let i=0;i<N;i++){
   const gi=jr+((i/Q)|0),f=F[gi],o=(j*N+i)*4;
   if(!img){const t=(hs[(((j/Q)|0)+1)*M+((i/Q)|0)+1]-lo)/Math.max(1,hi-lo);p[o]=112+90*t;p[o+1]=125+70*t;p[o+2]=70+70*t}
   p[o]=Math.min(255,p[o]*f);p[o+1]=Math.min(255,p[o+1]*f);p[o+2]=Math.min(255,p[o+2]*f);p[o+3]=255}}
  g.putImageData(id,0,0);
- const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
+ const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.layerTex=LTEX;return t;
 }
 function buildTerrain(H,cx,cn,span,ex,img,quick){
  const prev=terr&&terr.userData.span?{cx:terr.userData.cx,cn:terr.userData.cn}:null;
- if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
+ if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){if(o.material.map){o.material.map.layerTex&&o.material.map.layerTex.dispose();o.material.map.dispose()}o.material.dispose()}})}
  terr=new THREE.Group();terr.userData={cx,cn,span,lo:!!quick,prev};
  const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
  let lo=1e9;
