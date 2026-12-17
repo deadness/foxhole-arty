@@ -443,6 +443,7 @@ function ensureRegion(id,full){ // image first (for drawing), then heights and o
   loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump()}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
   loadImg("g/l/"+id+".png").then(im=>{R.limg=im;rsBump()}).catch(()=>{}); // which layers cover each metre (for the ground detail)
   loadLDet();
+  if(BLD_ON)loadPLib(),fetch("p/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.prop=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});
   if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump()}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
@@ -1086,18 +1087,24 @@ let BLIB=null,pBLIB=null,BMAT=null;
 function loadBLib(){if(!pBLIB)pBLIB=Promise.all([fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("b/libtex.jpg",128)]).then(([buf,arr])=>{bldMat().userData.tarr.value=arr;BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
 /* the game's surface textures: an atlas image (cells of px, 16 to a row, written by hmrip) cut into a texture array, so each
    cell repeats on its own (walls and roofs tile their textures many times) */
-function loadTexArr(src,px){return loadImg(src).then(im=>{const cv=document.createElement("canvas");cv.width=im.width;cv.height=im.height;const c=cv.getContext("2d");c.drawImage(im,0,0);
+function loadTexArr(src,px,asrc){return Promise.all([loadImg(src),asrc?loadImg(asrc):null]).then(([im,am])=>{const cv=document.createElement("canvas");cv.width=im.width;cv.height=im.height;const c=cv.getContext("2d");c.drawImage(im,0,0);
  const cols=im.width/px,n=cols*(im.height/px),data=new Uint8Array(px*px*4*n);
  for(let i=0;i<n;i++)data.set(c.getImageData(i%cols*px,Math.floor(i/cols)*px,px,px).data,i*px*px*4);
+ if(am){c.drawImage(am,0,0);for(let i=0;i<n;i++){const a=c.getImageData(i%cols*px,Math.floor(i/cols)*px,px,px).data,o=i*px*px*4;for(let q=0;q<a.length;q+=4)data[o+q+3]=a[q]}} // leaf cut-outs
  const t=new THREE.DataTexture2DArray(data,px,px,n);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t})}
 // Lambert with the texture array: attribute tuv = (u, v, layer), layer < 0 = plain vertex colour
 function texMat(){const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});m.userData.keep=true;m.userData.tarr={value:null};
  m.onBeforeCompile=sh=>{sh.uniforms.tarr=m.userData.tarr;
   sh.vertexShader="attribute vec3 tuv;\nvarying vec3 vTuv;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvTuv=tuv;");
   sh.fragmentShader="precision highp sampler2DArray;\nuniform sampler2DArray tarr;\nvarying vec3 vTuv;\n"+sh.fragmentShader.replace("#include <map_fragment>",
-   "if(vTuv.z>-0.5){vec3 tc=texture(tarr,vec3(vTuv.xy,floor(vTuv.z+0.5))).rgb;diffuseColor.rgb*=min(vec3(1.),pow(tc,vec3(0.8))*1.25);}")};
+   "if(vTuv.z>-0.5){vec4 t4=texture(tarr,vec3(vTuv.xy,floor(vTuv.z+0.5)));vec2 tdx=dFdx(vTuv.xy)*128.,tdy=dFdy(vTuv.xy)*128.;float tl=max(0.,0.5*log2(max(dot(tdx,tdx),dot(tdy,tdy))));if(t4.a*(1.+tl*0.45)<0.4)discard;diffuseColor.rgb*=min(vec3(1.),pow(t4.rgb,vec3(0.8))*1.25);}")};
  return m}
-function bldMat(){if(!BMAT)BMAT=texMat();return BMAT} // both sides: roofs and some walls are single-sided in the game
+function bldMat(){if(!BMAT)BMAT=texMat();return BMAT}
+/* everything else the level places, as real models (p/, written by hmrip pexport): trees and bushes with their leaf cut-outs,
+   rocks and cliffs, bridges, piers, walls, fences, wrecks. Placements carry a full rotation (foliage and rocks lean). */
+let PLIB=null,pPLIB=null,PMAT=null;
+function loadPLib(){if(!pPLIB)pPLIB=Promise.all([fetch("p/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("p/libtex.jpg",128,"p/libtexa.png")]).then(([buf,arr])=>{propMat().userData.tarr.value=arr;PLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pPLIB}
+function propMat(){if(!PMAT)PMAT=texMat();return PMAT} // both sides: roofs and some walls are single-sided in the game
 let BKMAT=null;function bkMat(){if(!BKMAT)BKMAT=texMat();return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
 function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,true);o+=4;const out=[];
  for(let m=0;m<n;m++){const ns=d.getUint16(o,true);o+=2;const pos=[],col=[],tuv=[];
@@ -1125,7 +1132,8 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
   m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;par.add(m)};
  const up=g=>{g.translate(0,0.5,0);return g};
  // trees: [x,y,z,h,r,kind] in decimetres
- const T=O.trees,tk={1:[],2:[],3:[],6:[]};
+ const REAL=!!(R&&R.prop&&PLIB); // real trees, rocks, bridges and props replace the stand-ins below
+ const T=REAL?[]:O.trees,tk={1:[],2:[],3:[],6:[]};
  for(let i=0;i<T.length;i+=6){const x=T[i]/10,y=T[i+1]/10;if(!inP(x,y))continue;
   if(R&&T[i+2]/10>hL(x,y)+3&&waterIn(R,x,y))continue; // stale foliage from an older coastline: floats over open water in the level file, not in the game
   (tk[T[i+5]]||tk[2]).push(i)}
@@ -1143,7 +1151,7 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
  for(const [k,sz] of [[0,1],[1,0.7]])
   inst(blob0,tk[3],i=>{const h=th(i),r=tr(i),[ox,oz]=k?lobe(i,k):[0,0];dm.position.set(T[i]/10+ox,tg(i)+h*(k?0.35:0.45),T[i+1]/10+oz);dm.rotation.set(0,hash(i+k)*6,0);dm.scale.set(r*sz,h*0.5*sz,r*sz)},(i,c)=>green(0x617a43,i+k,c));
  // boxes: [cx,cy,cz,hx,hy,hz,yaw,kind] in decimetres (yaw in degrees); kinds: 4 rock, 5 stone, 7 wood, 8 metal, 9 bridge, 10/11 building
- const B=O.boxes,bl=[],rk=[],brg=[],roofs=[];
+ const B=REAL?[]:O.boxes,bl=[],rk=[],brg=[],roofs=[];
  for(let i=0;i<B.length;i+=8){if(!inP(B[i]/10,B[i+1]/10))continue;
   const k=B[i+7],hx=B[i+3]/10,hy=B[i+4]/10,hz=B[i+5]/10;
   if(k===9){brg.push(i);continue}
@@ -1175,6 +1183,12 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
    dm.position.set(B[i]/10,B[i+2]/10*ex,B[i+1]/10);dm.rotation.set(0,-B[i+6]*rad,0);dm.translateY(hz+0.45);
    if(alongX){dm.translateZ(s*(hy-0.12));dm.scale.set(hx,0.45,0.12)}else{dm.translateX(s*(hx-0.12));dm.scale.set(0.12,0.45,hy)}},
   (i,c)=>c.setHex(0x6f675b));
+ if(REAL){const P=R.prop,by=new Map(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(),M=new THREE.Matrix4(),E=new THREE.Matrix4().makeScale(1,ex,1);
+  for(let i=0;i+10<P.length;i+=11){if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i]&0xffff;by.has(k)?by.get(k).push(i):by.set(k,[i])}
+  for(const [k,L] of by){const g=PLIB[k];if(!g)continue;const m=new THREE.InstancedMesh(g,propMat(),L.length);
+   L.forEach((i,j)=>{v.set(P[i+1]/10,P[i+3]/10,P[i+2]/10);q.set(P[i+4]/32767,P[i+5]/32767,P[i+6]/32767,P[i+7]/32767).normalize();sc.set(P[i+8]/1000,P[i+10]/1000,P[i+9]/1000);
+    M.compose(v,q,sc).premultiply(E);m.setMatrixAt(j,M)});
+   m.instanceMatrix.needsUpdate=true;par.add(m)}}
  // real building models (walls, houses, garrisons, bridges) from the game files, simplified; boxes above cover the rest
  if(R&&R.bld&&BLIB){const P=R.bld,by=new Map();
   for(let i=0;i+7<P.length;i+=8){if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i];by.has(k)?by.get(k).push(i):by.set(k,[i])}
