@@ -46,6 +46,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 | 2026-12-16 | Skycaller rüzgar 30 → 15 m | 3. seviye rüzgarda 4 roketlik volley, 73 m'lik rüzgar düzeltmesine rağmen ~35 m kısa düştü |
 | 2026-12-16 | **Geri alındı:** Skycaller 15 → 30 m; tarayıcıda kayıtlı ayarlar ve ölçülmüş düşüşler bir kez sıfırlandı | 15 ile atışlar çok yamuk gitti; kalibrasyona orijinal ayarlardan, atış günlüğüyle baştan başlanıyor |
 | 2026-12-16 | Skycaller rüzgar 30 → 18 m | Clahstra'da 2,5 seviye rüzgarda (neredeyse arkadan) volley yine kısa düştü, bir kısmı nişan noktasının dibindeki kayalığa çarptı. 3. seviyedeki ilk volleyle aynı yönde ikinci gözlem. Topluluk hesaplayıcılarında roket değerleri 15–40 m arası, 30 en yükseklerden. |
+| 2026-12-21 | Skycaller rüzgar 18 (sahada elle 24 yazılmıştı) → 11 m | İki silah, aynı hedef, 3. seviye rüzgar 282° yönüne. Gerçek sapma tahminin %44'ü kadar: 1. atış 57 m yerine 36 m, 2. atış 58 m yerine 16 m. En iyi uyum 10,6 m. |
 
 ## Saha notları
 
@@ -54,6 +55,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 | 2026-12-16 | Orijinal ayarlara dönüldükten sonra: **düz zeminde isabetli** (roketle, rüzgar seviyesi düşükken). Yüksek rüzgarda ve yükselti farkı olan bir yerde henüz test edilmedi; sonuç gelince buraya eklenecek. |
 | 2026-12-16 | Clahstra, The Vault yanı, Skycaller (rüzgar 30 ayarıyla), rüzgar 2,5 seviye 229° yönüne, atış yönü 201,7°. Videodan ölçüm (ölçek: relic–yol arası 25 m, ~20 px/m; görüntü güney yukarıda): ölçülebilen 5 düşüş menzilde ortalama +5 m (doğru sayılır), yanda ortalama ~45 m **doğuya** (rüzgarın tersi tarafa, dağa doğru). Yan rüzgar fazla düzeltilmiş. Hedefin yeri ekran görüntüsünden ±15–20 m tahmin edildi; 17 roketin 5'i ölçüldü. |
 | 2026-12-16 | Aynı yer, Skycaller (sayfa yenilenmediği için hâlâ 30 ile), rüzgar 1 seviye 148° yönüne, atış 209,1°, ayar 275 m (bilinçli: en az saçılma), silah 2 m, hedef 6 m. Dürbün hedefe ortalı video: görünen 2–3 düşüş hedefin ~20–25 m ötesinde, sesten çoğu görüş alanı dışında ve uzakta. **Uzun düştü, ~25–40 m.** Rüzgar bunu açıklamıyor (düzeltme nişanı ~11 m kısaya almıştı), yükseklik +4 m. Kullanıcıya göre silah ve hedef konumları doğru. Sebep henüz bilinmiyor; düşük rüzgarda tekrar test gerek. |
+| 2026-12-21 | Clahstra, aynı hedefe iki silahtan aynı anda (Skycaller, rüzgar başına 24 ile), rüzgar 3 seviye 282° yönüne, menzil modeli. **1. silah** The Vault güneyi: nişan 145,5° / düz 279,0 m, düşüş (kullanıcı tahmini merkezi) 141,1° / 292,5 m nişan karşılığında → nişandan 36 m 294° yönüne (tahmin 57 m 282°): 31 m kısa, 19 m sağa. **2. silah** Third Chapter doğusu: nişan 226,3° / 280,5 m, düşüş 218,8° / 264,1 m karşılığında → nişandan 16 m 267° yönüne (tahmin 58 m 282°): 12 m uzun, 10 m sağa. İkisi de rüzgar yönünde ama tahminden az sapmış; ortak en iyi uyum 10,6 m/seviye, kalan hata 13 m ve 11 m (saçılma ±38 m içinde). |
 
 ## Geri dönmek için
 
