@@ -183,10 +183,10 @@ body:not(.bkopen) .out>.bk{display:none}
 <select id="wp" aria-label="Weapon"></select>
 <div class="spec" id="spec"></div>
 <div class="row two" style="margin-top:8px">
-<label>Drift per wind level (m)<input type="number" id="wk" step="0.5" min="0"></label>
+<label>Wind factor (game: 1.35)<input type="number" id="wk" step="0.05" min="0"></label>
 <label>Extra range correction (m)<input type="number" id="cf" step="1"></label>
 </div>
-<p class="hint">Drift values are community estimates; the game files don't contain them. Calibrating from impacts replaces them.</p>
+<p class="hint">Drift = wind factor × wind speed (m/s) × flight time, downwind. 1.35 is the game's own default; the live servers may differ, so check it against your impacts.</p>
 </fieldset>
 <fieldset data-m="spot" hidden>
 <legend>Spotter → gun</legend>
@@ -218,17 +218,19 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="windside">
 <div class="row two">
 <label>Blowing toward (°)<input type="number" id="wd" step="1" inputmode="decimal"></label>
-<label>Level (0–5)<input type="number" id="ws" min="0" max="5" step="0.5"></label>
+<label>Speed (km/h)<input type="number" id="ws" min="0" max="25" step="0.5"></label>
 </div>
 <p class="hint" style="margin-top:6px">Drag the arrow the way flags and the wind sock point.</p>
 </div>
 </div>
-<div class="seg" role="group" aria-label="Wind sock rings" style="margin-top:8px">
-<button type="button" data-ws="0" title="No wind">0</button><button type="button" data-ws="1" title="Slow flutter, flag barely moving">1</button><button type="button" data-ws="2" title="Gentle flutter, light movement">2</button><button type="button" data-ws="3" title="Steady flutter, moderate pace">3</button><button type="button" data-ws="4" title="Fast flutter, flag snapping">4</button><button type="button" data-ws="5" title="Violent flutter, flag straining">5</button>
+<div class="seg" role="group" aria-label="Wind sock" style="margin-top:8px">
+<button type="button" data-ws="3" title="Wind sock hanging: 3 km/h, the game's lowest wind">Sock 0</button><button type="button" data-ws="8.3" title="Wind sock at its first position: 8.3 km/h">1</button><button type="button" data-ws="16.7" title="Wind sock at its second position: 16.7 km/h">2</button><button type="button" data-ws="25" title="Wind sock straight out: 25 km/h, the game's strongest wind">3</button>
+</div>
+<div class="seg" role="group" aria-label="Flag flutter" style="margin-top:6px">
+<button type="button" data-ws="5" title="Slow flutter, flag barely moving (about 5 km/h)">Flag 1</button><button type="button" data-ws="10" title="Gentle flutter (about 10 km/h)">2</button><button type="button" data-ws="15" title="Steady flutter (about 15 km/h)">3</button><button type="button" data-ws="20" title="Fast flutter, flag snapping (about 20 km/h)">4</button><button type="button" data-ws="25" title="Violent flutter, flag straining (about 25 km/h)">5</button>
 </div>
 <details class="windref" open><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" autoplay loop muted playsinline preload="metadata" aria-label="Flags at wind levels 1 to 5" title="Click to enlarge"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
-<p class="hint" id="wsHint">Five levels by how fast flags flutter: 1 slow, 2 gentle, 3 steady, 4 fast, 5 violent. Direction is where flags and the wind sock point.</p>
-<label style="margin-top:8px">Wind model<select id="wm"><option value="range">Grows with range (current wiki)</option><option value="flat">Fixed offset (older guides)</option></select></label>
+<p class="hint" id="wsHint">The game's wind runs 3–25 km/h. The wind sock has four positions (0: 3, 1: 8.3, 2: 16.7, 3: 25 km/h) and sits between them for speeds in between. Flag levels 1–5 are a rough community reading (about 5 km/h each). Direction is where flags and the sock point.</p>
 <div class="cal" id="cal" data-m="map"></div>
 </fieldset>
 <fieldset>
@@ -256,7 +258,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="tools">
 <button type="button" class="nm" id="nmBtn" aria-pressed="true" title="Town and area names (N)">Names<kbd>N</kbd></button>
 <button type="button" class="cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
-<button type="button" class="nm" id="mdBtn" hidden aria-pressed="false" title="Detailed map from the TSE map mod: buildings, town ranges, contour lines (D)">Detailed<kbd>D</kbd></button>
+<button type="button" class="nm" id="mdBtn" aria-pressed="false" title="Detailed map from the community TSE map mod: buildings, town ranges, contour lines (D)">Detailed<kbd>D</kbd></button>
 <span class="hintmap" id="hintMap">Click where your gun is.</span>
 <button type="button" class="g" id="tG" aria-pressed="false" title="Move gun (G)">Gun<kbd>G</kbd></button>
 <button type="button" class="i" id="tI" aria-pressed="false" title="Mark impact (I)">Impact<kbd>I</kbd></button>
@@ -306,7 +308,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="cols">
 <p><b>Map and heights.</b> Region maps and terrain were extracted from the game files. The map is 2184 m wide; heights are sampled every 2 m. Wherever the map shows water, ground below 0 m is treated as the water surface (0 m), since shells burst there rather than on the river or sea bed.</p>
 <p><b>Weapons.</b> Ranges and dispersion are read from the game's weapon tables and match the <a href="https://foxhole.wiki.gg/wiki/Artillery">wiki's artillery table</a>. Dispersion grows linearly from minimum to maximum range; the red ring shows it around the target.</p>
-<p><b>Wind.</b> Wind blows in five levels, read from how fast flags flutter (slow, gentle, steady, fast, violent), and pushes shells toward where it blows. The wiki says the effect grows with range, so drift = level × drift per level × distance ⁄ max range; the aim point moves upwind by that much (the "fixed offset" model drops the distance factor, as older guides did). The game files don't hold the drift factors; the defaults per level are community estimates (<a href="https://foxhole.telmap.live/data-reference">Foxhole FCS</a>, <a href="https://github.com/Sheynar/fox-fall">fox-fall</a>). Impact marks replace them with what you measure.</p>
+<p><b>Wind.</b> The game adds the wind to every shell's flight: speed 3–25 km/h, read from the wind sock (four positions) or how fast flags flutter. A shell drifts downwind by wind factor × wind speed (m/s) × flight time, whichever way you fire; flight time comes from the distance, the height difference and the shell angle below. The aim point moves upwind by that much. 1.35 is the game's default factor; impact marks replace the whole estimate with what you measure.</p>
 <p><b>Calibrate from impacts.</b> After a shot, choose Mark impact and click where each shell landed (the tool stays on for a whole volley; I or Esc ends it). Every marked impact also goes into the shot log, with the full solution it was fired with: Copy shot log puts it on the clipboard to send for analysis. The tool measures the real drift (the gap between where it aimed and where the shell fell), averages several impacts to cancel dispersion, and uses that instead of the estimate. Wind changes every few minutes; clear and re-mark when it shifts.</p>
 <p><b>Height.</b> Shells follow an arc, so a target below the gun is reached with a shorter dial and one above needs a longer one. Players report mortars hitting far beyond max range from high ground even into a headwind, and the wiki notes elevated guns can fire past their maximum range. The tool stretches or shortens the dial so a fixed-angle arc passes through the target: R = d ⁄ (1 − Δh ⁄ (d · tan θ)). The game's exact launch angle isn't published (45° default); if impacts land consistently long or short on slopes, adjust it.</p>
 </div>
@@ -317,7 +319,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <script>
 {
 /* min/max range (m) and dispersion radius at min/max range (m) from the game's mount/weapon tables;
-   w = drift (m) per wind level at max range: community estimate (Foxhole FCS; fox-fall for mortars). */
+   w = old per-weapon drift estimate (m per wind level at max range), no longer used: drift now follows the game's formula (windAt). */
 const W=[
  ["Mortar","Cremari Mortar","Both",45,80,5.5,12,10,"mortar"],
  ["Mortar","HH-d “Peltast” mortar half-track","Warden",45,80,2.5,9.45,10,"halftrack"],
@@ -358,17 +360,15 @@ const $=id=>document.getElementById(id);
   for(let n=0,len=6+Math.floor(rnd()*22);n<len;n++){g.fillRect(((x%N)+N)%N*PX,((y%N)+N)%N*PX,PX*2,PX);const d=Math.floor(rnd()*4);x+=d===0?1:d===1?-1:0;y+=d===2?1:d===3?-1:0}}
  document.body.style.backgroundImage=`url(${c.toDataURL()})`;document.body.style.backgroundSize=`${N*PX}px`;
 })();
-const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","wm","hc","an"];
-const DEF={wp:"7",wk:15,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:0,wm:"range",hc:true,an:45,ex:"2"};
+const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","hc","an"];
+const DEF={wp:"7",wk:1.35,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:3,hc:true,an:45,ex:"2"};
 let groups=[...new Set(W.map(w=>w.c))];
 $("wp").innerHTML=groups.map(g=>`<optgroup label="${g}">`+W.map((w,i)=>w.c===g?`<option value="${i}">${w.n}</option>`:"").join("")+"</optgroup>").join("");
 let saved={};try{saved=JSON.parse(localStorage.getItem("fhArty3")||"{}")}catch(e){}
 if(saved.v!==5&&saved.v!==6)saved.hc=true; // v5: height correction back on by default (field reports: downhill shots carry past max range)
-if(saved.v!==6){if("ws" in saved)saved.ws=Math.round(Math.max(0,Math.min(100,+saved.ws||0))/20);delete saved.wk} // v6: wind in levels 0-5, drift per level
-try{if(!localStorage.getItem("fhSky11")){if(W[+saved.wp]&&/Skycaller/.test(W[+saved.wp].n)&&[30,24,18].includes(+saved.wk))saved.wk=11;localStorage.setItem("fhSky11","1")}}catch(e){} // stored older Skycaller drift (30, 18, or 24 typed in)
-try{if(!localStorage.getItem("fhSky18")){if(W[+saved.wp]&&/Skycaller/.test(W[+saved.wp].n)&&+saved.wk===30)saved.wk=18;localStorage.setItem("fhSky18","1")}}catch(e){} // stored old Skycaller drift
-try{if(!localStorage.getItem("fhReset1")){ // one-time return to the original settings: weapon's own drift, default model, no measured impacts
- if(W[+saved.wp])saved.wk=W[+saved.wp].w;saved.imp=[];for(const k of ["cf","wm","hc","an"])saved[k]=DEF[k];localStorage.setItem("fhReset1","1")}}catch(e){}
+if(saved.v!==7&&"ws" in saved){ // v7: wind in km/h and one game factor, instead of levels 0-5 and a drift per level per weapon
+ saved.ws=saved.v===6?Math.min(25,Math.max(0,+saved.ws||0)*5):Math.min(25,Math.max(0,+saved.ws||0)/4);saved.wk=DEF.wk;saved.imp=[]} // measured impacts were normalised the old way
+if(saved.v!==7)delete saved.wm;
 for(const k of ids){const v=k in saved?saved[k]:DEF[k];const el=$(k);if(el.type==="checkbox")el.checked=!!v;else el.value=v}
 let mode="map"; // spotter mode is switched off for now
 const MP={rg:saved.rg||"DeadlandsHex",g:saved.g||null,t:saved.t||null,imp:Array.isArray(saved.imp)?saved.imp:[],tool:""};
@@ -419,7 +419,7 @@ function pxOf(R){ // map pixels for the water test, read on first use
  if(!R.px&&R.img){const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(R.img,0,0,1024,888);R.px=g.getImageData(0,0,1024,888).data}return R.px}
 const cutOf=(R,big)=>mapDet&&R.det?(big?(R.dcut||(R.dcut=hexCut(R.det,2048,1776))):R.dcutS) // detailed map (display only: water and coast tests keep reading the game's own map)
  :big?(R.cut||(R.cut=hexCut(R.img,1024,888))):R.cutS; // full-size cut made the first time it is drawn large
-const DET_ON=!$("mdBtn").hidden; // detailed (mod) maps: the button stays hidden until they are published
+const DET_ON=!$("mdBtn").hidden; // detailed maps from the TSE map mod (mt/)
 let mapDet=false;try{mapDet=DET_ON&&localStorage.getItem("fhMapDet")==="1"}catch(e){}
 function loadDet(R){if(!mapDet||R.pDet)return;R.pDet=loadImg("mt/"+R.id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.det=img;R.dcutS=hexCut(img,256,222);drawSoon()})).catch(()=>{R.det=null})} // no detailed map: the game's own is drawn
 function setMapDet(on){mapDet=on;$("mdBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhMapDet",on?"1":"0")}catch(e){}for(const R of RS.values())loadDet(R);draw()}
@@ -501,14 +501,18 @@ function regionGuns(){if(!cgOn||!REG)return [];const out=[];
  for(const [id,R] of RS){if(!R.h&&R!==REG)continue;const o=offOf(id);for(const c of CG[id]||[])out.push({...c,x:c.x+o.x,y:c.y+o.y})}return out}
 
 /* ---------- calculation ---------- */
-function windParams(){return {scale:$("wm").value==="range",wk:num("wk"),ws:num("ws"),wd:num("wd")}}
-function windAt(dAim,w,P){ // drift vector (e,n) for an aim distance. P: windParams() read once by callers that solve thousands of points
- P=P||windParams();const scale=P.scale;
- if(mode==="map"&&MP.imp.length){ // measured drift from impacts, normalised to 1 m (range model) or absolute
-  let e=0,n=0;for(const o of MP.imp){const f=scale?1/Math.max(1,o.d):1;e+=(o.x-o.ax)*f;n+=-(o.y-o.ay)*f}
-  e/=MP.imp.length;n/=MP.imp.length;const k=scale?dAim:1;return {e:e*k,n:n*k,src:"impacts"};
+function windParams(){return {wk:num("wk"),ws:num("ws"),wd:num("wd"),tn:Math.tan(ballistics().th)}}
+/* flight time (s) of a shell launched at angle θ (tan tn) that lands d metres away, dh metres above the gun: d·tanθ − g t²/2 = dh */
+function flightTime(d,dh,tn){const v=2*(d*tn-(dh||0))/9.8;return v>0?Math.sqrt(v):0}
+/* the game adds the wind to the shell's launch velocity (× WindFactor 1.35 by default): it drifts downwind by
+   factor × wind (m/s) × flight time, whichever way it is fired */
+function windAt(dAim,w,P,dh){ // drift vector (e,n) for an aim distance. P: windParams() read once by callers that solve thousands of points
+ P=P||windParams();const t=flightTime(dAim,dh,P.tn);
+ if(mode==="map"&&MP.imp.length){ // measured drift from impacts, per second of flight, scaled to this shot's flight time
+  let e=0,n=0;for(const o of MP.imp){const f=1/Math.max(0.5,flightTime(Math.max(1,o.d),0,P.tn));e+=(o.x-o.ax)*f;n+=-(o.y-o.ay)*f}
+  e/=MP.imp.length;n/=MP.imp.length;return {e:e*t,n:n*t,src:"impacts"};
  }
- const mag=P.wk*Math.max(0,Math.min(5,P.ws))*(scale?dAim/w.mx:1); // level × drift per level (× distance/max range)
+ const mag=P.wk*Math.max(0,Math.min(25,P.ws))/3.6*t;
  const p=pos(mag,P.wd);return {e:p.e,n:p.n,src:"wind"};
 }
 function calc(){
@@ -527,7 +531,7 @@ function ballistics(){const th=Math.max(15,Math.min(80,num("an")||45))*rad;retur
 /* fire solution for one gun/target pair: wind-shifted aim point, then the dial range (height-corrected if enabled) */
 function solve(G,hG,T,hT,w,b,P){
  let A={...T},D={e:0,n:0,src:"wind"};const nb=w.c==="Intelligence";if(nb)b={...b,hc:false,cf:0};
- for(let i=0;i<(nb?0:5);i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w,P);A={e:T.e-D.e,n:T.n-D.n}}
+ for(let i=0;i<(nb?0:5);i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w,P,hT-hG);A={e:T.e-D.e,n:T.n-D.n}}
  const V={e:A.e-G.e,n:A.n-G.n},d=Math.hypot(V.e,V.n),az=((Math.atan2(V.e,V.n)/rad)+360)%360;
  const dh=hT-hG,den=1-dh/(d*b.tn),Rh=den>0&&d>0?d/den:NaN;
  const R=(b.hc?Rh:d)+b.cf;
@@ -545,7 +549,7 @@ function envelope(fast){ // fast: while the gun is dragged. Thousands of range s
  envelope0(fast)}
 function envelope0(fast){
  if(mode!=="map"||!REG||!MP.g){ENV=null;return}
- const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,$("wm").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
+ const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
  if(key===envKey)return;envKey=key;
  const G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),NR=fast?60:180,far=w.mx*1.7+60,step=fast?Math.max(2,w.mx/55):Math.max(1,w.mx/250);
  const WP=windParams(),scan=bb=>{const rays=[];
@@ -566,10 +570,10 @@ function inReach(T){ // is a world point inside the computed envelope?
  const k=Math.round((((Math.atan2(dx,dn))+2*Math.PI)%(2*Math.PI))/(2*Math.PI)*ENV.NR)%ENV.NR;
  return ENV.rays[k].some(([a,b])=>r>=a-1&&r<=b+1);
 }
-function save(){const o={v:6,mode,rg:MP.rg,g:MP.g,t:MP.t,imp:MP.imp};for(const k of ids){const el=$(k);o[k]=el.type==="checkbox"?el.checked:el.value}try{localStorage.setItem("fhArty3",JSON.stringify(o))}catch(e){}}
+function save(){const o={v:7,mode,rg:MP.rg,g:MP.g,t:MP.t,imp:MP.imp};for(const k of ids){const el=$(k);o[k]=el.type==="checkbox"?el.checked:el.value}try{localStorage.setItem("fhArty3",JSON.stringify(o))}catch(e){}}
 function specs(){const w=wpn();$("spec").innerHTML=`<span>Faction</span><b>${w.f}</b><span>Range</span><b>${w.mn}–${w.mx} m</b><span>${w.c==="Intelligence"?"Listening radius":"Dispersion"}</span><b>${w.a0}–${w.a1} m radius</b>`+(w.c==="Intelligence"?`<span>Listens</span><b>15 min, not in severe weather</b>`:"")}
 /* shot log: every marked impact with the full solution it was fired with, kept across visits, copied out for analysis */
-function shotInputs(){return {wpn:wpn().n,wk:num("wk"),wd:num("wd"),ws:num("ws"),wm:$("wm").value,hc:$("hc").checked,an:num("an"),cf:num("cf")}}
+function shotInputs(){return {wpn:wpn().n,windFactor:num("wk"),wd:num("wd"),windKmh:num("ws"),model:"game",hc:$("hc").checked,an:num("an"),cf:num("cf")}}
 function shotLog(){try{return JSON.parse(localStorage.getItem("fhShots")||"[]")}catch(e){return []}}
 function logShot(p,F){const L=shotLog(),r1=v=>Math.round(v*10)/10;
  L.push({at:new Date().toISOString().slice(0,16),where:whereName(F.g)+(whereName(F.t)!==whereName(F.g)?" → "+whereName(F.t):""),...F.in,
@@ -626,7 +630,7 @@ function setMode(m){mode=m;$("mMap").setAttribute("aria-pressed",m==="map");$("m
  document.querySelectorAll("[data-m]").forEach(el=>el.hidden=el.dataset.m!==m);lastSpan=0;terrKey="";if(m==="map")sizeMap();show();if(typeof setView==="function")setView(view3)}
 $("mMap").addEventListener("click",()=>setMode("map"));
 $("mSpot").addEventListener("click",()=>setMode("spot"));
-$("wp").addEventListener("change",()=>{$("wk").value=wpn().w;show()});
+$("wp").addEventListener("change",()=>show());
 document.querySelectorAll("[data-ws]").forEach(b=>b.addEventListener("click",()=>{$("ws").value=b.dataset.ws;show()}));
 $("f").addEventListener("input",e=>{if(e.target.id!=="wp")show()});
 $("f").addEventListener("submit",e=>e.preventDefault());
@@ -844,6 +848,15 @@ function bk3D(){ // 3D: the game's bunker parts on the ground (true size), darke
 
 /* ---------- 2D map ---------- */
 const mfig=$("mapfig"),mc=$("mc"),mx=mc.getContext("2d");let view={z:1,x:0,y:0},MW=0,MH=0;
+/* the game's map grid: each region's bounding box in 17 columns (A–Q) and 15 rows (1–15); a square splits into a keypad
+   (7 8 9 / 4 5 6 / 1 2 3), and here each keypad square once more into a keypad for finer calls */
+const GCOLS=17,GROWS=15,GCW=HEXW/GCOLS,GCH=HEXH/GROWS;
+function gridRef(x,y){const id=hexIdAt(x,y);if(!id)return null;const o=offOf(id),lx=x-o.x+HEXW/2,ly=y-o.y+HEXH/2;
+ const c=Math.floor(lx/GCW),r=Math.floor(ly/GCH);if(c<0||r<0||c>=GCOLS||r>=GROWS)return null;
+ const fx=lx/GCW-c,fy=ly/GCH-r,c1=Math.min(2,Math.floor(fx*3)),r1=Math.min(2,Math.floor(fy*3)),gx=fx*3-c1,gy=fy*3-r1,c2=Math.min(2,Math.floor(gx*3)),r2=Math.min(2,Math.floor(gy*3));
+ const k=(cc,rr)=>(2-rr)*3+cc+1;
+ return {id,o,c,r,k1:k(c1,r1),k2:k(c2,r2),c1,r1,c2,r2,name:String.fromCharCode(65+c)+(r+1),text:String.fromCharCode(65+c)+(r+1)+" k"+k(c1,r1)+" k"+k(c2,r2)}}
+let HOV=null; // map cursor (frame metres) for the grid highlight
 const w2s=(x,y)=>[((x+HEXW/2)/PX)*view.z+view.x,((y+HEXH/2)/PX)*view.z+view.y];
 const s2w=(sx,sy)=>({x:((sx-view.x)/view.z)*PX-HEXW/2,y:((sy-view.y)/view.z)*PX-HEXH/2});
 function sizeMap(){MW=mfig.clientWidth;MH=mfig.clientHeight;const r=Math.min(2,devicePixelRatio||1);mc.width=MW*r;mc.height=MH*r;mx.setTransform(r,0,0,r,0,0);draw()}
@@ -866,6 +879,29 @@ function drawNames(){
    mx.lineWidth=tw?4:3;mx.strokeStyle=tw?"#2a1f10d8":"#0d1520b0";mx.strokeText(m.t,sx,sy);mx.fillStyle=tw?"#ffe9b8":"#eef3f9";mx.fillText(m.t,sx,sy)}}
  mx.textAlign="left"}
 function circle(x,y,r){mx.beginPath();mx.arc(x,y,r,0,7)}
+function drawGrid(hexPath){
+ const cw=GCW/PX*view.z,ch=GCH/PX*view.z;if(cw<9)return; // too far out: the grid would be noise
+ mx.save();
+ for(const r of REGIONS){const o=offOf(r.id),[x0,y0]=w2s(o.x-HEXW/2,o.y-HEXH/2),ww=GCOLS*cw,hh=GROWS*ch;
+  if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
+  mx.save();hexPath(o.x,o.y);mx.clip();
+  mx.strokeStyle=cw>40?"#0d152059":"#0d152038";mx.lineWidth=1;mx.beginPath();
+  for(let i=0;i<=GCOLS;i++){const x=Math.round(x0+i*cw)+0.5;mx.moveTo(x,y0);mx.lineTo(x,y0+hh)}
+  for(let j=0;j<=GROWS;j++){const y=Math.round(y0+j*ch)+0.5;mx.moveTo(x0,y);mx.lineTo(x0+ww,y)}
+  mx.stroke();
+  if(cw>=46){mx.font="600 11px \"Barlow Condensed\",sans-serif";mx.fillStyle="#0d1520a6";mx.textAlign="left"; // every square named in its corner, as on the game map
+   for(let i=0;i<GCOLS;i++)for(let j=0;j<GROWS;j++){const x=x0+i*cw,y=y0+j*ch;if(x>MW||y>MH||x+cw<0||y+ch<0)continue;mx.fillText(String.fromCharCode(65+i)+(j+1),x+3,y+11)}}
+  mx.restore()}
+ const g=HOV&&!drag?gridRef(HOV.x,HOV.y):null;
+ if(g){const [x0,y0]=w2s(g.o.x-HEXW/2+g.c*GCW,g.o.y-HEXH/2+g.r*GCH);
+  mx.strokeStyle="#ffd34d";mx.lineWidth=1.5;mx.strokeRect(x0,y0,cw,ch);
+  if(cw>=24){mx.strokeStyle="#ffd34daa";mx.lineWidth=1;mx.beginPath();for(const f of [1,2]){mx.moveTo(x0+cw*f/3,y0);mx.lineTo(x0+cw*f/3,y0+ch);mx.moveTo(x0,y0+ch*f/3);mx.lineTo(x0+cw,y0+ch*f/3)}mx.stroke();
+   const sx=x0+g.c1*cw/3,sy=y0+g.r1*ch/3,sw=cw/3,sh=ch/3;mx.fillStyle="#ffd34d22";mx.fillRect(sx,sy,sw,sh);mx.strokeStyle="#ffd34d";mx.strokeRect(sx,sy,sw,sh);
+   if(sw>=18){mx.strokeStyle="#ffd34d88";mx.beginPath();for(const f of [1,2]){mx.moveTo(sx+sw*f/3,sy);mx.lineTo(sx+sw*f/3,sy+sh);mx.moveTo(sx,sy+sh*f/3);mx.lineTo(sx+sw,sy+sh*f/3)}mx.stroke();
+    mx.fillStyle="#ffd34d55";mx.fillRect(sx+g.c2*sw/3,sy+g.r2*sh/3,sw/3,sh/3)}}
+  const lab=g.text,[hx,hy]=w2s(HOV.x,HOV.y);mx.font="700 13px \"Barlow Condensed\",sans-serif";const tw=mx.measureText(lab).width;
+  mx.fillStyle="#101a26e0";mx.fillRect(hx+14,hy+10,tw+10,18);mx.fillStyle="#ffd34d";mx.textAlign="left";mx.fillText(lab,hx+19,hy+23)}
+ mx.restore()}
 function draw(){
  if(!MW||mode!=="map")return;
  mx.clearRect(0,0,MW,MH);
@@ -878,6 +914,7 @@ function draw(){
   if(Rg&&Rg.cutS)mx.drawImage(cutOf(Rg,ww>=400),x0,y0,ww,hh);
   hexPath(o.x,o.y);if(!(Rg&&Rg.cutS)){mx.fillStyle="#2a3644";mx.fill()}else if(r.id!==MP.rg){mx.fillStyle="#0d152022";mx.fill()}mx.strokeStyle=r.id===MP.rg?"#ffd34d":"#0d1520";mx.lineWidth=r.id===MP.rg?2:1.5;mx.stroke();
   if(r.id!==MP.rg)labels.push([r.name,...w2s(o.x,o.y)])}
+ drawGrid(hexPath);
  mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
  for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
  drawNames();const pz=view.z/PX,w=wpn();bkDraw(pz);
@@ -971,11 +1008,12 @@ mc.addEventListener("pointermove",e=>{
   else if(drag.ruler){if(drag.moved){MP.ruler.b=s2w(lx,ly);draw()}}
   else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x=drag.vx+dx;view.y=drag.vy+dy;drawSoon()}}}
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
- if(REG){const p=s2w(e.offsetX,e.offsetY);let t=`Height ${hAt(p.x,p.y).toFixed(1)} m`;
+ if(REG){const p=s2w(e.offsetX,e.offsetY),gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
   if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
    t+=` · ${Math.round(c.d)} m from gun · dial ${isFinite(c.R)?Math.round(c.R)+" m":"–"}`+(isFinite(c.R)&&c.R>=w.mn&&c.R<=w.mx?" · in reach":" · out of reach")}
   $("ro").textContent=t}
 });
+mc.addEventListener("pointerleave",()=>{HOV=null;drawSoon()});
 mc.addEventListener("pointerup",e=>{
  if(drag&&drag.bk){const b=drag.bk,mv=BKMOVE;BKMOVE=null;drag=null;mc.style.cursor="crosshair";BKSEL=b.h.key;
   if(mv&&mv.ij){if(mv.di||mv.dj)bkRelocate(b.h.g,[mv.ij],(i,j)=>[i+mv.di,j+mv.dj]);else{bkPanel();draw();bk3D()}}
@@ -1508,7 +1546,7 @@ document.addEventListener("keydown",e=>{
   b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&setMapDet(!mapDet),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
   ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
- if(/^[0-5]$/.test(k))act.w0=()=>wl(k);const fn=/^[0-5]$/.test(k)?act.w0:act[k];
+ if(/^[0-3]$/.test(k))act.w0=()=>wl([3,8.3,16.7,25][+k]);const fn=/^[0-3]$/.test(k)?act.w0:act[k]; // 0-3: wind sock positions
  if(fn){e.preventDefault();fn()}});
 setTool("");$("cgBtn").setAttribute("aria-pressed",cgOn);$("heBtn").setAttribute("aria-pressed",heOn);setMode(mode);setView(view3);try{localStorage.removeItem("fhMeme")}catch(e){}
 }

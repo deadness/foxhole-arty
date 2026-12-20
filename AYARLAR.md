@@ -47,6 +47,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 | 2026-12-16 | **Geri alındı:** Skycaller 15 → 30 m; tarayıcıda kayıtlı ayarlar ve ölçülmüş düşüşler bir kez sıfırlandı | 15 ile atışlar çok yamuk gitti; kalibrasyona orijinal ayarlardan, atış günlüğüyle baştan başlanıyor |
 | 2026-12-16 | Skycaller rüzgar 30 → 18 m | Clahstra'da 2,5 seviye rüzgarda (neredeyse arkadan) volley yine kısa düştü, bir kısmı nişan noktasının dibindeki kayalığa çarptı. 3. seviyedeki ilk volleyle aynı yönde ikinci gözlem. Topluluk hesaplayıcılarında roket değerleri 15–40 m arası, 30 en yükseklerden. |
 | 2026-12-21 | Skycaller rüzgar 18 (sahada elle 24 yazılmıştı) → 11 m | İki silah, aynı hedef, 3. seviye rüzgar 282° yönüne. Gerçek sapma tahminin %44'ü kadar: 1. atış 57 m yerine 36 m, 2. atış 58 m yerine 16 m. En iyi uyum 10,6 m. |
+| 2026-12-21 | **Rüzgar modeli değişti:** silah başına "seviye başına sapma" yerine oyunun formülü. Kayma = rüzgar çarpanı × rüzgar hızı (m/s) × uçuş süresi, rüzgar yönünde; uçuş süresi mesafe, yükseklik farkı ve mermi açısından. Rüzgar km/h girilir (oyunda 3–25; tulum 0/1/2/3 = 3/8,3/16,7/25 km/h). Çarpan varsayılanı 1,35 (oyunun varsayılanı). Eski kayıtlı seviye 0–5 bir kez ×5 ile km/h'ye çevrildi, ölçülmüş düşüşler sıfırlandı. | Arkadaşın oyun dosyalarından çıkardığı rapor (WindFactor 1,35, rüzgar 3–25 km/h, tulum 4 kademe). Tulum kademeleri ve metinler pak'ta doğrulandı; formül exe'den, doğrulanmadı. 21 Aralık ölçümü (ortalama ~26 m kayma, 280 m) bu formülle ~9 km/h rüzgara denk geliyor. |
 
 ## Saha notları
 
