@@ -325,8 +325,8 @@ const W=[
  ["Mortar","Cremari Mortar","Both",45,80,5.5,12,10,"mortar"],
  ["Mortar","HH-d “Peltast” mortar half-track","Warden",45,80,2.5,9.45,10,"halftrack"],
  ["Mortar","Devitt-Caine Mk. IV MMR","Warden",45,80,2.5,9.45,10,"lighttank"],
- ["Mortar","Type C “Charon” gunboat","Warden",75,100,2.5,14.5,10,"gunboat"],
- ["Mortar","74b-1 Ronan Gunship","Colonial",75,100,2.5,14.5,10,"gunboat"],
+ ["Mortar","Type C “Charon” gunboat","Colonial",75,100,2.5,14.5,10,"gunboat"],
+ ["Mortar","74b-1 Ronan Gunship","Warden",75,100,2.5,14.5,10,"gunboat"],
  ["Mortar","Emplacement House mortar","Both",10,100,0,0,10,"house"],
  ["120mm","120-68 “Koronides” Field Gun","Colonial",100,250,22.5,30,12,"fieldgun"],
  ["120mm","Huber Lariat 120mm","Warden",100,300,25,35,15,"emplaced"],
@@ -346,7 +346,10 @@ const W=[
  ["4C fire rocket","T13 “Deioneus” Rocket Battery","Colonial",350,400,41.5,57.5,30,"tankette"],
  ["4C fire rocket","Rycker 4/3-F Wasp Nest","Warden",375,450,37.5,60,30,"rocketfield"],
  /* Intelligence Center: range from its mount (500–2500 m); the ring is the interception circle, ~250 m at min range, ~120 m at max (wiki). No shell: no wind, no height. */
- ["Intelligence","Intelligence Center","Both",500,2500,250,120,0,"intel"]
+ ["Intelligence","Intelligence Center","Both",500,2500,250,120,0,"intel"],
+ /* siege boats (Gunboat2CGunner / Gunboat2WMainGunner): the Lucian fires demolition rockets; the Blackguard 250 mm breaching mortar shells, no dispersion in its mount data */
+ ["Siege boat","Type B “Lucian” siege boat","Colonial",25,50,4.5,8,0,"gunboat"],
+ ["Siege boat","81f-f Ronan Blackguard siege boat","Warden",15,40,0,0,0,"gunboat"]
 ].map(([c,n,f,mn,mx,a0,a1,w,m])=>({c,n,f,mn,mx,a0,a1,w,m}));
 for(const x of W)x.s=/Hades/.test(x.n)?8:/Retiarius/.test(x.n)?16:/Squire/.test(x.n)?10:/Skycaller/.test(x.n)?17:/Deioneus/.test(x.n)?9:/Wasp/.test(x.n)?12:/^Naval/.test(x.n)?2:1;
 const $=id=>document.getElementById(id);
