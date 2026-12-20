@@ -258,7 +258,8 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="tools">
 <button type="button" class="nm" id="nmBtn" aria-pressed="true" title="Town and area names (N)">Names<kbd>N</kbd></button>
 <button type="button" class="cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
-<button type="button" class="nm" id="mdBtn" aria-pressed="false" title="Detailed map from the community TSE map mod: buildings, town ranges, contour lines (D)">Detailed<kbd>D</kbd></button>
+<button type="button" class="nm" id="mdBtn" aria-pressed="false" title="Map style: the game's map, the community TSE map mod, or the Knights Map Mod of Science (D cycles)"><span id="mdLab">Map: Game</span><kbd>D</kbd></button>
+<button type="button" class="nm" id="grBtn" aria-pressed="true" title="Map grid: the game's squares in a keypad and each keypad square in a keypad again (K)">Grid<kbd>K</kbd></button>
 <span class="hintmap" id="hintMap">Click where your gun is.</span>
 <button type="button" class="g" id="tG" aria-pressed="false" title="Move gun (G)">Gun<kbd>G</kbd></button>
 <button type="button" class="i" id="tI" aria-pressed="false" title="Mark impact (I)">Impact<kbd>I</kbd></button>
@@ -417,12 +418,17 @@ function waterIn(REG,x,y){ // the region map paints water blue-grey
  const o=(v*1024+u)*4,p=pxOf(REG);if(!p)return false;const r=p[o],g=p[o+1],b=p[o+2];return (b>r+10&&g>r+3)||(g>r+3&&b>=r-1&&r>140)} // blue rivers, or the grey-green sea of the island and home maps
 function pxOf(R){ // map pixels for the water test, read on first use
  if(!R.px&&R.img){const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(R.img,0,0,1024,888);R.px=g.getImageData(0,0,1024,888).data}return R.px}
-const cutOf=(R,big)=>mapDet&&R.det?(big?(R.dcut||(R.dcut=hexCut(R.det,2048,1776))):R.dcutS) // detailed map (display only: water and coast tests keep reading the game's own map)
+const cutOf=(R,big)=>mapDet&&R.dets&&R.dets[mapDet]?(big?(R.dcuts[mapDet]||(R.dcuts[mapDet]=hexCut(R.dets[mapDet],2048,1776))):R.dcutSs[mapDet]) // detailed map (display only: water and coast tests keep reading the game's own map)
  :big?(R.cut||(R.cut=hexCut(R.img,1024,888))):R.cutS; // full-size cut made the first time it is drawn large
 const DET_ON=!$("mdBtn").hidden; // detailed maps from the TSE map mod (mt/)
-let mapDet=false;try{mapDet=DET_ON&&localStorage.getItem("fhMapDet")==="1"}catch(e){}
-function loadDet(R){if(!mapDet||R.pDet)return;R.pDet=loadImg("mt/"+R.id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.det=img;R.dcutS=hexCut(img,256,222);drawSoon()})).catch(()=>{R.det=null})} // no detailed map: the game's own is drawn
-function setMapDet(on){mapDet=on;$("mdBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhMapDet",on?"1":"0")}catch(e){}for(const R of RS.values())loadDet(R);draw()}
+/* map styles: "" the game's own map; "mt" the TSE map mod; "mk" the Knights Map Mod of Science (dark roads). Display only: water and
+   coast tests keep reading the game's map */
+const MSTYLES=["","mt","mk"],MSNAME={"":"Game",mt:"TSE",mk:"Knights"};
+let mapDet="";try{const v=localStorage.getItem("fhMapStyle");mapDet=DET_ON?(v!==null?(MSTYLES.includes(v)?v:""):(localStorage.getItem("fhMapDet")==="1"?"mt":"")):""}catch(e){}
+function loadDet(R){if(!mapDet)return;R.dets=R.dets||{};R.dcuts=R.dcuts||{};R.dcutSs=R.dcutSs||{};R.pDets=R.pDets||{};const st=mapDet;if(R.pDets[st])return;
+ R.pDets[st]=loadImg(st+"/"+R.id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.dets[st]=img;R.dcutSs[st]=hexCut(img,256,222);drawSoon()})).catch(()=>{})} // no detailed map: the game's own is drawn
+function setMapDet(st){mapDet=st||"";$("mdBtn").setAttribute("aria-pressed",!!mapDet);$("mdLab").textContent="Map: "+MSNAME[mapDet];try{localStorage.setItem("fhMapStyle",mapDet)}catch(e){}for(const R of RS.values())loadDet(R);draw()}
+const nextMap=()=>setMapDet(MSTYLES[(MSTYLES.indexOf(mapDet)+1)%MSTYLES.length]);
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error(src));i.src=src})}
 function pixels(im){const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);return g.getImageData(0,0,c.width,c.height).data}
 function heights(im){const d=pixels(im),h=new Float32Array(im.width*im.height);
@@ -850,12 +856,15 @@ function bk3D(){ // 3D: the game's bunker parts on the ground (true size), darke
 const mfig=$("mapfig"),mc=$("mc"),mx=mc.getContext("2d");let view={z:1,x:0,y:0},MW=0,MH=0;
 /* the game's map grid: each region's bounding box in 17 columns (A–Q) and 15 rows (1–15); a square splits into a keypad
    (7 8 9 / 4 5 6 / 1 2 3), and here each keypad square once more into a keypad for finer calls */
-const GCOLS=17,GROWS=15,GCW=HEXW/GCOLS,GCH=HEXH/GROWS;
-function gridRef(x,y){const id=hexIdAt(x,y);if(!id)return null;const o=offOf(id),lx=x-o.x+HEXW/2,ly=y-o.y+HEXH/2;
+const GM=HEXW/2048,GCOLS=17,GROWS=15,GCW=125,GCH=125; // 125 m squares: the FineGrid map mod draws 9 lines per square, 13.02 px (13.89 m) apart on the 2048 px region map
+const GX0=-1064.0,GY0=-931.4; // top-left corner of A1 from the region centre (m): on FineGrid's lines, nearest to a centred 17 × 15 layout
+let gridOn=true;try{gridOn=localStorage.getItem("fhGrid")!=="0"}catch(e){}
+function setGrid(on){gridOn=on;$("grBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhGrid",on?"1":"0")}catch(e){}draw()}
+function gridRef(x,y){const id=hexIdAt(x,y);if(!id)return null;const o=offOf(id),lx=x-o.x-GX0,ly=y-o.y-GY0;
  const c=Math.floor(lx/GCW),r=Math.floor(ly/GCH);if(c<0||r<0||c>=GCOLS||r>=GROWS)return null;
  const fx=lx/GCW-c,fy=ly/GCH-r,c1=Math.min(2,Math.floor(fx*3)),r1=Math.min(2,Math.floor(fy*3)),gx=fx*3-c1,gy=fy*3-r1,c2=Math.min(2,Math.floor(gx*3)),r2=Math.min(2,Math.floor(gy*3));
  const k=(cc,rr)=>(2-rr)*3+cc+1;
- return {id,o,c,r,k1:k(c1,r1),k2:k(c2,r2),c1,r1,c2,r2,name:String.fromCharCode(65+c)+(r+1),text:String.fromCharCode(65+c)+(r+1)+" k"+k(c1,r1)+" k"+k(c2,r2)}}
+ return {id,o:{x:o.x+GX0+HEXW/2,y:o.y+GY0+HEXH/2},c,r,k1:k(c1,r1),k2:k(c2,r2),c1,r1,c2,r2,name:String.fromCharCode(65+c)+(r+1),text:String.fromCharCode(65+c)+(r+1)+" k"+k(c1,r1)+" k"+k(c2,r2)}}
 let HOV=null; // map cursor (frame metres) for the grid highlight
 const w2s=(x,y)=>[((x+HEXW/2)/PX)*view.z+view.x,((y+HEXH/2)/PX)*view.z+view.y];
 const s2w=(sx,sy)=>({x:((sx-view.x)/view.z)*PX-HEXW/2,y:((sy-view.y)/view.z)*PX-HEXH/2});
@@ -882,17 +891,19 @@ function circle(x,y,r){mx.beginPath();mx.arc(x,y,r,0,7)}
 function drawGrid(hexPath){
  const cw=GCW/PX*view.z,ch=GCH/PX*view.z;if(cw<9)return; // too far out: the grid would be noise
  mx.save();
- for(const r of REGIONS){const o=offOf(r.id),[x0,y0]=w2s(o.x-HEXW/2,o.y-HEXH/2),ww=GCOLS*cw,hh=GROWS*ch;
+ for(const r of gridOn?REGIONS:[]){const o=offOf(r.id),[x0,y0]=w2s(o.x+GX0,o.y+GY0),ww=GCOLS*cw,hh=GROWS*ch;
   if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
   mx.save();hexPath(o.x,o.y);mx.clip();
-  mx.strokeStyle=cw>40?"#0d152059":"#0d152038";mx.lineWidth=1;mx.beginPath();
-  for(let i=0;i<=GCOLS;i++){const x=Math.round(x0+i*cw)+0.5;mx.moveTo(x,y0);mx.lineTo(x,y0+hh)}
-  for(let j=0;j<=GROWS;j++){const y=Math.round(y0+j*ch)+0.5;mx.moveTo(x0,y);mx.lineTo(x0+ww,y)}
-  mx.stroke();
+  const lines=(n,a,b,step,col)=>{mx.strokeStyle=col;mx.lineWidth=1;mx.beginPath(); // n divisions per square
+   const nx=GCOLS*n,ny=GROWS*n;for(let i=0;i<=nx;i++){if(step&&i%step===0)continue;const x=Math.round(x0+i*cw/n)+0.5;if(x<-1||x>MW+1)continue;mx.moveTo(x,Math.max(y0,-1));mx.lineTo(x,Math.min(y0+hh,MH+1))}
+   for(let j=0;j<=ny;j++){if(step&&j%step===0)continue;const y=Math.round(y0+j*ch/n)+0.5;if(y<-1||y>MH+1)continue;mx.moveTo(Math.max(x0,-1),y);mx.lineTo(Math.min(x0+ww,MW+1),y)}mx.stroke()};
+  if(cw/9>=6)lines(9,0,0,3,"#0d152024"); // the fine lines of FineGrid: a keypad inside each keypad square (~14 m)
+  if(cw/3>=8)lines(3,0,0,3,"#0d152045"); // keypad squares (~42 m)
+  lines(1,0,0,0,cw>40?"#0d152070":"#0d152040"); // the game's squares (~125 m)
   if(cw>=46){mx.font="600 11px \"Barlow Condensed\",sans-serif";mx.fillStyle="#0d1520a6";mx.textAlign="left"; // every square named in its corner, as on the game map
    for(let i=0;i<GCOLS;i++)for(let j=0;j<GROWS;j++){const x=x0+i*cw,y=y0+j*ch;if(x>MW||y>MH||x+cw<0||y+ch<0)continue;mx.fillText(String.fromCharCode(65+i)+(j+1),x+3,y+11)}}
   mx.restore()}
- const g=HOV&&!drag?gridRef(HOV.x,HOV.y):null;
+ const g=HOV&&!drag&&gridOn?gridRef(HOV.x,HOV.y):null;
  if(g){const [x0,y0]=w2s(g.o.x-HEXW/2+g.c*GCW,g.o.y-HEXH/2+g.r*GCH);
   mx.strokeStyle="#ffd34d";mx.lineWidth=1.5;mx.strokeRect(x0,y0,cw,ch);
   if(cw>=24){mx.strokeStyle="#ffd34daa";mx.lineWidth=1;mx.beginPath();for(const f of [1,2]){mx.moveTo(x0+cw*f/3,y0);mx.lineTo(x0+cw*f/3,y0+ch);mx.moveTo(x0,y0+ch*f/3);mx.lineTo(x0+cw,y0+ch*f/3)}mx.stroke();
@@ -1532,7 +1543,8 @@ for(const el of [mfig,fig]){ // a click on the small preview swaps the views
  el.addEventListener("pointerdown",sw,true);el.addEventListener("wheel",sw,{capture:true,passive:false});el.addEventListener("contextmenu",sw,true)}
 $("v2").addEventListener("click",()=>setView(false));$("v3").addEventListener("click",()=>setView(true));$("pBtn").addEventListener("click",togglePanel);
 $("nmBtn").addEventListener("click",()=>setNames(!namesOn));$("nmBtn").setAttribute("aria-pressed",namesOn);
-$("mdBtn").addEventListener("click",()=>setMapDet(!mapDet));$("mdBtn").setAttribute("aria-pressed",mapDet);
+$("mdBtn").addEventListener("click",nextMap);$("mdBtn").setAttribute("aria-pressed",!!mapDet);$("mdLab").textContent="Map: "+MSNAME[mapDet];
+$("grBtn").addEventListener("click",()=>setGrid(!gridOn));$("grBtn").setAttribute("aria-pressed",gridOn);
 $("bkClose").addEventListener("click",()=>setBk(false));
 const help=on=>{$("help").hidden=!on};$("helpBtn").addEventListener("click",()=>help(true));$("helpX").addEventListener("click",()=>help(false));
 document.addEventListener("keydown",e=>{
@@ -1543,7 +1555,7 @@ document.addEventListener("keydown",e=>{
  const wl=v=>{$("ws").value=v;show()},wd=d=>{$("wd").value=((Math.round(num("wd"))+d)%360+360)%360;show()};
  const wpStep=d=>{const s=$("wp"),n=s.options.length;s.selectedIndex=(s.selectedIndex+d+n)%n;s.dispatchEvent(new Event("change",{bubbles:true}))};
  const act={m:()=>setView(!view3),Tab:togglePanel,g:()=>setTool(MP.tool==="g"?"":"g"),i:()=>setTool(MP.tool==="i"?"":"i"),r:()=>setTool(MP.tool==="r"?"":"r"),
-  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&setMapDet(!mapDet),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
+  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
   ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
  if(/^[0-3]$/.test(k))act.w0=()=>wl([3,8.3,16.7,25][+k]);const fn=/^[0-3]$/.test(k)?act.w0:act[k]; // 0-3: wind sock positions
