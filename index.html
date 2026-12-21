@@ -878,7 +878,18 @@ function fitView(){if(!MW)sizeMap();
   const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=VW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
  else{view.z=Math.min(VW/1024,MH/888);view.x=(VW-1024*view.z)/2;view.y=(MH-888*view.z)/2}
  draw()}
-function zoomAt(f,sx,sy){const nz=Math.max(0.06,Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;drawSoon()}
+/* keep the map in sight: the middle of the view may not leave the regions; a point outside moves to the nearest region edge */
+const HEXC=[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].map(([a,b])=>[a*HEXW/4,b*HEXH/2]);
+function clampView(){if(!MW||!REG)return;
+ const c=s2w(MW/2,MH/2);let bd=Infinity,bx=0,by=0;
+ for(const r of REGIONS){const o=offOf(r.id),px=c.x-o.x,py=c.y-o.y;
+  if(Math.abs(py)<=HEXH/2&&Math.abs(px)<=HEXW/2-Math.abs(py)/(HEXH/2)*HEXW/4)return;
+  for(let i=0;i<6;i++){const [ax,ay]=HEXC[i],[ex,ey]=HEXC[(i+1)%6],ux=ex-ax,uy=ey-ay,t=Math.max(0,Math.min(1,((px-ax)*ux+(py-ay)*uy)/(ux*ux+uy*uy))),qx=ax+t*ux,qy=ay+t*uy,d=Math.hypot(px-qx,py-qy);
+   if(d<bd){bd=d;bx=o.x+qx;by=o.y+qy}}}
+ if(bd<Infinity){view.x+=(c.x-bx)/PX*view.z;view.y+=(c.y-by)/PX*view.z}}
+function minZoom(){let x0=0,x1=0,y0=0,y1=0;for(const r of REGIONS){const o=offOf(r.id);x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y)}
+ return Math.min(0.5,0.85*Math.min(MW/((x1-x0+HEXW)/PX),MH/((y1-y0+HEXH)/PX)))} // the whole world with a margin
+function zoomAt(f,sx,sy){const nz=Math.max(minZoom(),Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;drawSoon()}
 /* town and area names from the game's map markers (towns: names next to a town hall or relic base) */
 let LB={},namesOn=true;try{namesOn=localStorage.getItem("fhNames")!=="0"}catch(e){}
 fetch("labels.json").then(r=>r.json()).then(j=>{LB=j;draw();if(scene&&scene3())build()}).catch(()=>{});
@@ -920,8 +931,10 @@ function draw(){
  if(!MW||mode!=="map")return;
  mx.clearRect(0,0,MW,MH);
  if(!REG)return;
+ clampView();
  const hexPath=(ox,oy)=>{mx.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>{const [sx,sy]=w2s(ox+a*HEXW/4,oy+b*HEXH/2);mx[i?"lineTo":"moveTo"](sx,sy)});mx.closePath()};
  mx.imageSmoothingEnabled=view.z<(mapDet?4:2);const labels=[];
+ mx.lineJoin="round";mx.lineWidth=12;mx.strokeStyle="#ffd34d";for(const r of REGIONS){const o=offOf(r.id);hexPath(o.x,o.y);mx.stroke()} // frame around the world: the regions drawn next cover its inner half
  for(const r of REGIONS){const o=offOf(r.id),[x0,y0]=w2s(o.x-HEXW/2,o.y-HEXH/2),ww=1024*view.z,hh=888*view.z;
   if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
   const Rg=r.id===MP.rg?REG:ensureRegion(r.id,false);
