@@ -978,17 +978,31 @@ async function resLoad(){ // once a minute: is it still the same war? The maps t
  resBusy=false}
 setInterval(resLoad,60000);document.addEventListener("visibilitychange",resLoad);
 function setRes(on){resOn=on;$("rsBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhResOn",on?"1":"0")}catch(e){}draw();if(scene&&scene3())build();resLoad()}
-function resNear(p,r){ // the resource nearest to a point, within r metres
- if(!resOn||!p)return null;const id=hexIdAt(p.x,p.y);if(!id||!RES.m[id])return null;const o=offOf(id);let b=null,bd=r;
- for(const i of RES.m[id]){const d=Math.hypot(i[1]+o.x-p.x,i[2]+o.y-p.y);if(d<bd){bd=d;b={k:i[0],x:i[1]+o.x,y:i[2]+o.y}}}return b}
-function drawRes(){if(!resOn||view.z<0.22)return;
- const s=Math.max(13,Math.min(30,14+view.z*7)),lab=[],h=HOV&&!drag?resNear(HOV,s*0.6/view.z*PX):null;
- for(const id in RES.m){const o=offOf(id),[cx,cy]=w2s(o.x,o.y),rw=512*view.z+s,rh=444*view.z+s;if(cx+rw<0||cy+rh<0||cx-rw>MW||cy-rh>MH)continue;
-  for(const [k,x,y,t] of RES.m[id]){const [sx,sy]=w2s(x+o.x,y+o.y),ic=RIC[k];if(!ic||sx<-s||sy<-s||sx>MW+s||sy>MH+s)continue;
-   mx.fillStyle=t==="W"?"#245682e8":t==="C"?"#516c4be8":"#101a26b8";circle(sx,sy,s*0.66);mx.fill();mx.drawImage(ic,sx-s/2,sy-s/2,s,s); // disc: dark, or the owner's colour
-   if(view.z>=1.8||h&&Math.abs(h.x-x-o.x)<0.1&&Math.abs(h.y-y-o.y)<0.1)lab.push([RESN[k]+(t==="W"?" (Warden)":t==="C"?" (Colonial)":""),sx,sy-s*0.66-5])}}
- if(!lab.length)return;mx.font="600 12px Barlow,sans-serif";mx.textAlign="center";mx.lineJoin="round";mx.lineWidth=3;mx.strokeStyle="#0d1520d0";mx.fillStyle="#fff";
- for(const [n,x,y] of lab){mx.strokeText(n,x,y);mx.fillText(n,x,y)}mx.textAlign="left"}
+/* resspots.json: every place a mine, field or rig can stand, from the level files, with the way it faces. The API's points are matched to
+   them (they agree within 2 m) for the exact spot and direction */
+let SPOTS={},RV=null,RVof=null;fetch("resspots.json").then(r=>r.json()).then(j=>{SPOTS=j;RVof=null;drawSoon()}).catch(()=>{});
+function resView(){if(RVof===RES)return RV;RVof=RES;RV={};
+ for(const id in RES.m)RV[id]=RES.m[id].map(([k,x,y,t])=>{const kd=k===75?"R":RESZ[k]?"M":"F";let b=null,bd=4;for(const q of SPOTS[id]||[])if(q[0]===kd){const d=Math.hypot(q[1]-x,q[2]-y);if(d<bd){bd=d;b=q}}
+  return {k,t,x:b?b[1]:x,y:b?b[2]:y,a:b?b[3]*rad:0}});return RV}
+/* true sizes in metres: buildings as [centre x, centre y, length, width] of the game's mesh, fields as the radius their nodes appear in
+   (oil: its slick) */
+const RESZ={38:[0.26,0.06,12.5,7.8],40:[0.36,0.14,14,9.5],32:[-0.71,0,4.8,5.5],75:[0,0,24.1,17.9]},RESF=17.5,RESOIL=8;
+const resR=k=>RESZ[k]?Math.max(RESZ[k][2],RESZ[k][3])/2:k===62?RESOIL:RESF;
+function resNear(p,px){ // the resource under a point (px: extra reach in metres, for small ones)
+ if(!resOn||!p)return null;const id=hexIdAt(p.x,p.y),L=id&&resView()[id];if(!L)return null;const o=offOf(id);let b=null,bd=1e9;
+ for(const i of L){const d=Math.hypot(i.x+o.x-p.x,i.y+o.y-p.y);if(d<bd&&d<Math.max(resR(i.k),px)){bd=d;b={k:i.k,t:i.t,x:i.x+o.x,y:i.y+o.y}}}return b}
+function drawRes(){ // quiet, true to scale, part of the ground: names only under the cursor
+ if(!resOn||view.z<0.25)return;const pz=view.z/PX,V=resView();
+ for(const id in V){const o=offOf(id),[cx,cy]=w2s(o.x,o.y),rw=512*view.z,rh=444*view.z;if(cx+rw<0||cy+rh<0||cx-rw>MW||cy-rh>MH)continue;
+  for(const {k,x,y,t,a} of V[id]){const [sx,sy]=w2s(x+o.x,y+o.y),r=resR(k)*pz,B=RESZ[k];if(sx<-r||sy<-r||sx>MW+r||sy>MH+r)continue;
+   let w=r*0.9;mx.lineWidth=1;
+   if(B){mx.save();mx.translate(sx,sy);mx.rotate(a);mx.fillStyle=t==="W"?"#5f8fc0b0":t==="C"?"#7f9c70b0":"#e6dfcdb0";mx.strokeStyle="#0d1520a0";
+    const X=(B[0]-B[2]/2)*pz,Y=(B[1]-B[3]/2)*pz;mx.beginPath();mx.rect(X,Y,B[2]*pz,B[3]*pz);mx.fill();if(r>3)mx.stroke();mx.restore();w=Math.min(B[2],B[3])*pz*0.8}
+   else{mx.fillStyle="#0d152018";mx.strokeStyle="#0d152060";circle(sx,sy,r);mx.fill();mx.stroke()}
+   if(w>=9&&RIC[k]){w=Math.min(w,48);mx.globalAlpha=0.6;mx.drawImage(RIC[k],sx-w/2,sy-w/2,w,w);mx.globalAlpha=1}}}}
+function resLabel(){const h=HOV&&!drag&&view.z>=0.25?resNear(HOV,8/view.z*PX):null;if(!h)return;const [x,y]=w2s(h.x,h.y);
+ mx.font="600 12px Barlow,sans-serif";mx.textAlign="center";mx.lineJoin="round";mx.lineWidth=3;mx.strokeStyle="#0d1520d0";mx.fillStyle="#fff";
+ const n=RESN[h.k]+(h.t==="W"?" (Warden)":h.t==="C"?" (Colonial)":""),Y=y-Math.max(8,resR(h.k)*view.z/PX)-5;mx.strokeText(n,x,Y);mx.fillText(n,x,Y);mx.textAlign="left"}
 /* intel: buildings read off a screenshot of the in-game map (intel.js, in workers). Points are world metres (hexC frame), so
    they stay put when the gun's region changes */
 let INT={w:[],c:[]},INPIC=null,inSide="w",inPicOn=false,inBusy=false;
@@ -1053,13 +1067,14 @@ function draw(){ddirty=false;drawN++;
   if(x0>MW||y0>MH||x0+ww<0||y0+hh<0)continue;
   const Rg=r.id===MP.rg?REG:ensureRegion(r.id,false);
   if(Rg&&Rg.cutS)mx.drawImage(cutOf(Rg,ww>=400),x0,y0,ww,hh);
-  hexPath(o.x,o.y);if(!(Rg&&Rg.cutS)){mx.fillStyle="#2a3644";mx.fill()}else if(r.id!==MP.rg){mx.fillStyle="#0d152022";mx.fill()}mx.strokeStyle=r.id===MP.rg?"#ffd34d":"#0d1520";mx.lineWidth=r.id===MP.rg?2:1.5;mx.stroke();
-  if(r.id!==MP.rg)labels.push([r.name,...w2s(o.x,o.y)])}
+  hexPath(o.x,o.y);if(!(Rg&&Rg.cutS)){mx.fillStyle="#2a3644";mx.fill()}mx.strokeStyle="#0d1520";mx.lineWidth=1.5;mx.stroke();
+  labels.push([r.name,...w2s(o.x,o.y)])}
+ drawRes(); // under the grid and every marker
  drawGrid(hexPath);
  inDraw();
  mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
  for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
- drawRes();drawNames();const pz=view.z/PX,w=wpn();bkDraw(pz);
+ drawNames();resLabel();const pz=view.z/PX,w=wpn();bkDraw(pz);
  if(MP.g){const [gx,gy]=w2s(MP.g.x,MP.g.y);
   if(ENV&&ENVF){ // height effect: where the outer/inner reach moves because of terrain height
    const da=Math.PI/ENV.NR*1.06,band=(fill,pairs)=>{mx.fillStyle=fill;mx.beginPath();
@@ -1157,7 +1172,7 @@ mc.addEventListener("pointermove",e=>{
   else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x+=lx-drag.lx;view.y+=ly-drag.ly;drag.lx=lx;drag.ly=ly;mc.style.cursor="grabbing";drawSoon()}}} // step by step: zooming or the map edge may move the view during the drag
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
  if(REG){const p=s2w(e.offsetX,e.offsetY),gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
-  {const q=resNear(p,Math.max(4,9/view.z*PX));if(q)t+=` · ${RESN[q.k]}`}
+  {const q=resNear(p,8/view.z*PX);if(q)t+=` · ${RESN[q.k]}`}
   if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
    t+=` · ${Math.round(c.d)} m from gun · dial ${isFinite(c.R)?Math.round(c.R)+" m":"–"}`+(isFinite(c.R)&&c.R>=w.mn&&c.R<=w.mx?" · in reach":" · out of reach")}
   $("ro").textContent=t}
@@ -1623,8 +1638,8 @@ function build(){dirty3=false;wake3();
     if(m.k<2&&Math.min(Math.hypot(x-G.e,y+G.n),Math.hypot(x-T.e,y+T.n))>350)continue;n3++; // towns everywhere, area names only near gun and target
     tags.push({el:tag(m.t,m.k===2?"nm tw":"nm"),p:v(x,hAt(x,y)+(m.k===2?14:8),-y)})}}}
  if(isMap&&resOn){const L=[],hf=tspan/2-5; // resources on the block, nearest to the gun or target first
-  for(const id in RES.m){const o=offOf(id);if(Math.abs(o.x-tcx)>hf+HEXW/2||Math.abs(-o.y-tcn)>hf+HEXH/2)continue;
-   for(const [k,x0,y0] of RES.m[id]){const x=x0+o.x,y=y0+o.y;if(Math.abs(x-tcx)<hf&&Math.abs(-y-tcn)<hf)L.push([Math.min(Math.hypot(x-G.e,y+G.n),Math.hypot(x-T.e,y+T.n)),k,x,y])}}
+  for(const id in resView()){const o=offOf(id);if(Math.abs(o.x-tcx)>hf+HEXW/2||Math.abs(-o.y-tcn)>hf+HEXH/2)continue;
+   for(const {k,x:x0,y:y0} of RV[id]){const x=x0+o.x,y=y0+o.y;if(Math.abs(x-tcx)<hf&&Math.abs(-y-tcn)<hf)L.push([Math.min(Math.hypot(x-G.e,y+G.n),Math.hypot(x-T.e,y+T.n)),k,x,y])}}
   L.sort((a,b)=>a[0]-b[0]);for(const [,k,x,y] of L.slice(0,40)){const el=tag(RESN[k],"rs"),im=new Image();im.src="ri/"+(k===22?62:k)+".png";im.alt="";el.prepend(im);tags.push({el,p:v(x,hAt(x,y)+7,-y)})}}
  if(isMap){ // hex borders draped on the ground: each region edge once, clipped to the terrain block
   const pos=[],tri=[],half=tspan/2-1,seen=new Set(),stp=Math.max(3,tspan/300),W2=HEXW/2,W4=HEXW/4,H2=HEXH/2,bw=Math.max(1.5,1.1*sc);
