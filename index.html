@@ -278,6 +278,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <button type="button" class="r" id="tR" aria-pressed="false" title="Ruler (R)">Ruler<kbd>R</kbd></button>
 <button type="button" class="b" id="tB" aria-pressed="false" title="Bunkers (B)">Bunkers<kbd>B</kbd></button>
 <button type="button" class="he" id="heBtn" aria-pressed="false" title="Height effect (H)">Height effect<kbd>H</kbd></button>
+<button type="button" class="he" id="psBtn" aria-pressed="false" title="Where can the gun stand? Paints every place this weapon can hit the target from, with height and wind counted in (V)">Gun spots<kbd>V</kbd></button>
 <button type="button" id="zi" aria-label="Zoom in">+</button>
 <button type="button" id="zo" aria-label="Zoom out">−</button>
 <button type="button" id="zf">Fit</button>
@@ -315,7 +316,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <section class="band how" id="help" hidden>
 <button type="button" class="mini hx" id="helpX">Close</button>
 <h2>Shortcuts</h2>
-<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>V</kbd> intel from a map screenshot</span><span><kbd>C</kbd> coastal guns</span><span><kbd>O</kbd> resources of the current war</span><span><kbd>H</kbd> height effect</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
+<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>V</kbd> intel from a map screenshot</span><span><kbd>C</kbd> coastal guns</span><span><kbd>O</kbd> resources of the current war</span><span><kbd>H</kbd> height effect</span><span><kbd>V</kbd> gun spots: where the target can be hit from</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
 <p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
 <h2>How the solution is worked out</h2>
 <div class="cols">
@@ -415,7 +416,8 @@ function regAt(x,y){ // {R, lx, ly}: the loaded region holding the point, in tha
  const o=offOf(id);return {R,lx:x-o.x,ly:y-o.y}}
 function hAt(x,y){ // metres in the current frame; neighbouring regions' heights are used past the edge
  const o=regAt(x,y);if(!o)return 0;return hIn(o.R,o.lx,o.ly)}
-function hIn(REG,x,y){
+let WET=false; // whether the last hIn was on water
+function hIn(REG,x,y){WET=false;
  const st=REG.step,fx=(x+HEXW/2)/st-0.5,fy=(y+HEXH/2)/st-0.5,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
  const W=REG.hw,Hh=REG.hh,Hd=REG.h;let a,b,c,d;
  if(ix>=0&&iy>=0&&ix+1<W&&iy+1<Hh){const k=iy*W+ix;a=Hd[k];b=Hd[k+1];c=Hd[k+W];d=Hd[k+W+1]} // inside the grid: no checks per corner (millions of calls per 3D build)
@@ -425,7 +427,7 @@ function hIn(REG,x,y){
   const m=v.reduce((p,q)=>p+q,0)/v.length;
   a=isFinite(a)?a:m;b=isFinite(b)?b:m;c=isFinite(c)?c:m;d=isFinite(d)?d:m}
  const h=(a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty;
- if(h<0&&(h<-4||waterIn(REG,x,y)))return 0; // shells burst on the water surface, not the river or sea bed
+ if(h<0&&(h<-4||waterIn(REG,x,y))){WET=true;return 0} // shells burst on the water surface, not the river or sea bed
  return h;
 }
 function waterIn(REG,x,y){ // the region map paints water blue-grey
@@ -625,7 +627,7 @@ let BKRG=null;
 let lastG=null;
 function show(){
  // gun moved far past the target's reach: drop the target, so the 3D block does not stretch over half the world
- if(!gunDrag&&MP.g&&MP.t&&lastG&&(MP.g.x!==lastG.x||MP.g.y!==lastG.y)){const w=wpn();if(Math.hypot(MP.t.x-MP.g.x,MP.t.y-MP.g.y)>Math.max(2*w.mx,w.mx+300))MP.t=null}
+ if(!gunDrag&&!posOn&&MP.g&&MP.t&&lastG&&(MP.g.x!==lastG.x||MP.g.y!==lastG.y)){const w=wpn();if(Math.hypot(MP.t.x-MP.g.x,MP.t.y-MP.g.y)>Math.max(2*w.mx,w.mx+300))MP.t=null}
  if(!gunDrag)lastG=MP.g?{...MP.g}:null; // judged when the gun is put down, not on the way
  save();specs();
  if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t)}
@@ -635,7 +637,7 @@ function show(){
  $("oAz").innerHTML=S&&S.d>0?S.az.toFixed(1)+"<small>°</small>":"–";
  $("oR").innerHTML=ok?Math.round(S.R)+"<small>m</small>":"–";
  $("oDl").textContent=S&&S.w.c==="Intelligence"?"Listening":"Dispersion";$("oD").innerHTML=S&&S.disp>0?(S.w.c==="Intelligence"?"":"±")+Math.round(S.disp)+"<small>m</small>":"–";
- if(!S){$("oSub").textContent=!REG?"":!MP.g?"Click the map where your gun is.":"Now click the target.";$("oSt").textContent="";draw();if(scene)build();return}
+ if(!S){$("oSub").textContent=!REG?"":posOn&&!MP.t?"Click the target first.":!MP.g?(posOn?"Green: places this weapon can hit the target from. Click one to put the gun there.":"Click the map where your gun is."):"Now click the target.";$("oSt").textContent="";draw();if(scene)build();return}
  const sg=v=>{const r=Math.round(v*10)/10;return (r>0?"+":r<0?"−":"±")+Math.abs(r).toFixed(Math.abs(r)<10?1:0)};
  let sub=`Flat distance <b>${S.d.toFixed(1)} m</b> · `;
  sub+=mode==="map"?`gun <b>${S.hG.toFixed(1)} m</b>, target <b>${S.hT.toFixed(1)} m</b> (Δh <b>${sg(S.dh)} m</b>)`:`Δh <b>${sg(S.dh)} m</b>`;
@@ -964,14 +966,14 @@ const resTitle=x=>{$("rsBtn").title="Resource fields, mines and oil rigs of the 
 async function resLoad(){ // once a minute: is it still the same war? The maps themselves every 10 minutes, or at once in a new war
  if(!resOn||resBusy||document.hidden||!REGIONS.length)return;resBusy=true;
  const get=async p=>{const r=await fetch(WAPI+p);if(!r.ok)throw Error(r.status);return r.json()};
- try{const war=await get("war"),fresh=war.warId!==RES.war;
+ try{const war=await get("war"),fresh=war.warId!==RES.war||!RES.cg;
   if(fresh||Date.now()-RES.t>6e5){
-   const ids=await get("maps"),old=fresh?{}:RES.m,m={},q=[...ids];let failed=0;
+   const ids=await get("maps"),old=fresh?{}:RES.m,m={},cg={},side=i=>i.teamId==="WARDENS"?"W":i.teamId==="COLONIALS"?"C":"N",at=i=>[Math.round((i.x-0.5)*HEXW*10)/10,Math.round((i.y-0.5)*HEXH*10)/10],q=[...ids];let failed=0;
    await Promise.all([0,1,2,3,4,5].map(async()=>{while(q.length){const id=q.shift(),R=REGIONS.find(r=>r.id.toLowerCase()===id.toLowerCase());if(!R)continue; // the API writes DeadLandsHex
-    try{const d=await get("maps/"+id+"/dynamic/public");m[R.id]=d.mapItems.filter(i=>RESN[i.iconType]).map(i=>[i.iconType,Math.round((i.x-0.5)*HEXW*10)/10,Math.round((i.y-0.5)*HEXH*10)/10,i.teamId==="WARDENS"?"W":i.teamId==="COLONIALS"?"C":"N"])}
-    catch(e){failed++;if(old[R.id])m[R.id]=old[R.id]}}}));
+    try{const d=await get("maps/"+id+"/dynamic/public");m[R.id]=d.mapItems.filter(i=>RESN[i.iconType]).map(i=>[i.iconType,...at(i),side(i)]);cg[R.id]=d.mapItems.filter(i=>i.iconType===53).map(i=>[...at(i),side(i)])}
+    catch(e){failed++;if(old[R.id]){m[R.id]=old[R.id];cg[R.id]=(RES.cg||{})[R.id]||[]}}}}));
    if(failed>ids.length/2)throw Error("maps");
-   const same=JSON.stringify(m)===JSON.stringify(RES.m);RES={war:war.warId,n:war.warNumber,t:failed?Date.now()-54e4:Date.now(),m}; // some regions missing: again in a minute
+   const same=JSON.stringify(m)===JSON.stringify(RES.m);RES={war:war.warId,n:war.warNumber,t:failed?Date.now()-54e4:Date.now(),m,cg}; // some regions missing: again in a minute
    try{localStorage.setItem("fhRes",JSON.stringify(RES))}catch(e){}
    if(!same){drawSoon();if(scene&&scene3()&&!isDragging)build()}}
   resTitle()}catch(e){resTitle(" · the War API can't be reached right now")}
@@ -1003,6 +1005,32 @@ function drawRes(){ // quiet, true to scale, part of the ground: names only unde
 function resLabel(){const h=HOV&&!drag&&view.z>=0.25?resNear(HOV,8/view.z*PX):null;if(!h)return;const [x,y]=w2s(h.x,h.y);
  mx.font="600 12px Barlow,sans-serif";mx.textAlign="center";mx.lineJoin="round";mx.lineWidth=3;mx.strokeStyle="#0d1520d0";mx.fillStyle="#fff";
  const n=RESN[h.k]+(h.t==="W"?" (Warden)":h.t==="C"?" (Colonial)":""),Y=y-Math.max(8,resR(h.k)*view.z/PX)-5;mx.strokeText(n,x,Y);mx.fillText(n,x,Y);mx.textAlign="left"}
+/* gun spots: the fire solution worked out backwards, from every point of a square around the target. Green: the dial for the target is
+   within the weapon's range there; orange: also within reach of an enemy coastal gun. Land weapons stand on land, ships on water.
+   A coarse picture is made at once (~10 ms), the fine one in slices between frames */
+let posOn=false,POS=null,posKey="",posJob=0;
+const NAVAL=w=>["gunboat","ship","sub"].includes(w.m);
+function posDanger(w,far){const out=[];for(const id in RES.cg||{}){const o=offOf(id);if(Math.hypot(o.x-MP.t.x,o.y-MP.t.y)>far*1.5+HEXW/2)continue;
+  for(const [x,y,t] of RES.cg[id])if((CG[id]||[]).some(c=>c.t==="C"&&Math.hypot(c.x-x,c.y-y)<5)&&(t==="W"&&w.f!=="Warden"||t==="C"&&w.f!=="Colonial"))out.push([x+o.x,y+o.y])}return out} // the API shows AA guns with the same icon: coastal.json tells them apart. A weapon both sides have: every manned gun counts
+const steep=(x,y)=>Math.hypot(hAt(x+2,y)-hAt(x-2,y),hAt(x,y+2)-hAt(x,y-2))>3.4; // over 40°: a cliff, nothing can be set up there
+function* posScan(N,far){const w=wpn(),b=ballistics(),WP=windParams(),T={e:MP.t.x,n:-MP.t.y},hT=hAt(MP.t.x,MP.t.y),sea=NAVAL(w),D=posDanger(w,far),
+  c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d"),im=g.createImageData(N,N),p=im.data,st=2*far/N;let n=0;
+ for(let j=0;j<N;j++){for(let i=0;i<N;i++){const dx=(i+0.5)*st-far,dy=(j+0.5)*st-far;if(dx*dx+dy*dy>far*far)continue;
+   const x=T.e+dx,y=dy-T.n,q=regAt(x,y);if(!q)continue;const h=hIn(q.R,q.lx,q.ly);if(WET!==sea)continue;
+   const r=solve({e:x,n:-y},h,T,hT,w,b,WP).R;if(!(r>=w.mn&&r<=w.mx)||!sea&&steep(x,y))continue;
+   const k=(j*N+i)*4,bad=D.some(d=>Math.hypot(d[0]-x,d[1]-y)<=CG_RANGE);n++;p[k]=bad?240:47;p[k+1]=bad?138:190;p[k+2]=bad?36:95;p[k+3]=115}
+  yield}
+ g.putImageData(im,0,0);POS={c,far,x:MP.t.x,y:MP.t.y,n}}
+function posUpdate(){
+ if(!posOn||!MP.t||!REG){POS=null;posKey="";posJob++;return}
+ const w=wpn(),b=ballistics(),far=w.mx+Math.min(w.mx*0.7,200)+60,near=REGIONS.filter(r=>{const o=offOf(r.id);return Math.hypot(o.x-MP.t.x,o.y-MP.t.y)<far+HEXW/2});
+ for(const r of near)if(!RS.get(r.id)||!RS.get(r.id).pH)ensureRegion(r.id,true);
+ const key=[MP.rg,MP.t.x,MP.t.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp),RES.t,Object.keys(CG).length,...near.map(r=>{const q=RS.get(r.id);return q&&q.h?q.step+(q.img?"i":""):"-"})].join("|");
+ if(key===posKey)return;posKey=key;const my=++posJob;for(const _ of posScan(90,far));
+ const it=posScan(360,far),step=()=>{if(my!==posJob)return;if(!isDragging&&!panBusy()){const end=performance.now()+6;let r;do r=it.next();while(!r.done&&performance.now()<end);if(r.done){drawSoon();return}}requestAnimationFrame(step)};requestAnimationFrame(step)}
+function posDraw(){posUpdate();if(!POS)return;const [x,y]=w2s(POS.x-POS.far,POS.y-POS.far),w=2*POS.far/PX*view.z,sm=mx.imageSmoothingEnabled;mx.imageSmoothingEnabled=true;mx.drawImage(POS.c,x,y,w,w);mx.imageSmoothingEnabled=sm}
+function setPos(on){posOn=on;$("psBtn").setAttribute("aria-pressed",on);if(on&&view3)setView(false);show();setTool(MP.tool)}
+$("psBtn").addEventListener("click",()=>setPos(!posOn));
 /* intel: buildings read off a screenshot of the in-game map (intel.js, in workers). Points are world metres (hexC frame), so
    they stay put when the gun's region changes */
 let INT={w:[],c:[]},INPIC=null,inSide="w",inPicOn=false,inBusy=false;
@@ -1055,6 +1083,8 @@ $("inClr").addEventListener("click",()=>{INT={w:[],c:[]};INPIC=null;inPicOn=fals
 document.addEventListener("paste",e=>{const f=[...(e.clipboardData?e.clipboardData.files:[])].find(f=>f.type.startsWith("image/"));if(f){e.preventDefault();inImport(f)}});
 document.addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files"))e.preventDefault()});
 document.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f){e.preventDefault();inImport(f)}});
+function drawTarget(tx,ty){mx.fillStyle="#b8291a";mx.strokeStyle="#fff";mx.lineWidth=2;circle(tx,ty,9);mx.fill();mx.stroke();
+   mx.beginPath();mx.moveTo(tx-14,ty);mx.lineTo(tx+14,ty);mx.moveTo(tx,ty-14);mx.lineTo(tx,ty+14);mx.stroke()}
 function draw(){ddirty=false;drawN++;
  if(!MW||mode!=="map")return;
  mx.clearRect(0,0,MW,MH);
@@ -1070,13 +1100,14 @@ function draw(){ddirty=false;drawN++;
   hexPath(o.x,o.y);if(!(Rg&&Rg.cutS)){mx.fillStyle="#2a3644";mx.fill()}mx.strokeStyle="#0d1520";mx.lineWidth=1.5;mx.stroke();
   labels.push([r.name,...w2s(o.x,o.y)])}
  drawRes(); // under the grid and every marker
+ posDraw();
  drawGrid(hexPath);
  inDraw();
  mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
  for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
  drawNames();resLabel();const pz=view.z/PX,w=wpn();bkDraw(pz);
  if(MP.g){const [gx,gy]=w2s(MP.g.x,MP.g.y);
-  if(ENV&&ENVF){ // height effect: where the outer/inner reach moves because of terrain height
+  if(ENV&&ENVF&&!posOn){ // height effect: where the outer/inner reach moves because of terrain height
    const da=Math.PI/ENV.NR*1.06,band=(fill,pairs)=>{mx.fillStyle=fill;mx.beginPath();
      for(const [k,r0,r1] of pairs){if(Math.abs(r1-r0)<1)continue;const a=k/ENV.NR*2*Math.PI-Math.PI/2,lo=Math.min(r0,r1),hi=Math.max(r0,r1);
       mx.moveTo(gx+Math.cos(a-da)*lo*pz,gy+Math.sin(a-da)*lo*pz);mx.arc(gx,gy,hi*pz,a-da,a+da);mx.arc(gx,gy,lo*pz,a+da,a-da,true);mx.closePath()}mx.fill()};
@@ -1085,7 +1116,7 @@ function draw(){ddirty=false;drawN++;
     const oH=segs[segs.length-1][1],oF=f[f.length-1][1],iH=segs[0][0],iF=f[0][0];
     (oH>oF?gain:loss).push([k,oF,oH]);(iH<iF?gain:loss).push([k,iF,iH])});
    band("#2f9e5799",gain);band("#d0453a88",loss)}
-  if(ENV){ // reachable ground, one annular wedge per bearing stretch
+  if(ENV&&!posOn){ // reachable ground, one annular wedge per bearing stretch
    const da=Math.PI/ENV.NR*1.06;mx.fillStyle="#2b6cd133";mx.beginPath();
    ENV.rays.forEach((segs,k)=>{const a=k/ENV.NR*2*Math.PI-Math.PI/2; // bearing 0 = north = up on screen
     for(const [r0,r1] of segs){mx.moveTo(gx+Math.cos(a-da)*r0*pz,gy+Math.sin(a-da)*r0*pz);mx.arc(gx,gy,r1*pz,a-da,a+da);mx.arc(gx,gy,r0*pz,a+da,a-da,true);mx.closePath()}});
@@ -1099,10 +1130,10 @@ function draw(){ddirty=false;drawN++;
      mx.fillStyle="#101a26d9";mx.fillRect(lx-3,ly-13,tw+8,18);mx.fillStyle="#ffb3a6";mx.fillText(lab,lx+1,ly+1)}}
    mx.strokeStyle="#b8291a";mx.lineWidth=2.5;mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(tx,ty);mx.stroke();
    if(S&&S.drift>=0.5){const [ax,ay]=w2s(S.A.e,-S.A.n);mx.strokeStyle="#2b4c7e";mx.setLineDash([4,4]);mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(ax,ay);mx.lineTo(tx,ty);mx.stroke();mx.setLineDash([]);circle(ax,ay,6);mx.stroke()}
-   mx.fillStyle="#b8291a";mx.strokeStyle="#fff";mx.lineWidth=2;circle(tx,ty,9);mx.fill();mx.stroke();
-   mx.beginPath();mx.moveTo(tx-14,ty);mx.lineTo(tx+14,ty);mx.moveTo(tx,ty-14);mx.lineTo(tx,ty+14);mx.stroke()}
+   drawTarget(tx,ty)}
   mx.fillStyle="#2b4c7e";mx.strokeStyle="#fff";mx.lineWidth=2;mx.beginPath();mx.rect(gx-8,gy-8,16,16);mx.fill();mx.stroke();
  }
+ else if(MP.t)drawTarget(...w2s(MP.t.x,MP.t.y)); // gun spots: the target may come first
  if(MP.ruler){const {a,b}=MP.ruler,d=Math.hypot(b.x-a.x,b.y-a.y);
   if(d>0.5){const [ax2,ay2]=w2s(a.x,a.y),[bx2,by2]=w2s(b.x,b.y),az=((Math.atan2(b.x-a.x,-(b.y-a.y))/rad)+360)%360,dh=hAt(b.x,b.y)-hAt(a.x,a.y);
    mx.lineWidth=5;mx.strokeStyle="#101a26aa";mx.beginPath();mx.moveTo(ax2,ay2);mx.lineTo(bx2,by2);mx.stroke();
@@ -1134,7 +1165,7 @@ function setTool(t){if(t==="i"&&MP.tool!=="i")MP.shot=S&&MP.g&&MP.t?{...S,g:{...
  else if(t!=="i")MP.shot=null;
  MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tI3").setAttribute("aria-pressed",t==="i");$("hint3").hidden=t!=="i";$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
  if(t!=="r"&&MP.ruler){MP.ruler=null;draw()}
- $("hintMap").textContent=t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where each shell landed · I or Esc when the volley is marked":!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
+ $("hintMap").textContent=t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where each shell landed · I or Esc when the volley is marked":posOn?(!MP.t?"Click the target first.":!MP.g?"Click a green place for the gun.":"Green: the target can be hit from here · drag the gun there"):!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
 $("tG").addEventListener("click",()=>setTool(MP.tool==="g"?"":"g"));$("tR").addEventListener("click",()=>setTool(MP.tool==="r"?"":"r"));$("tI").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tI3").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tB").addEventListener("click",()=>setTool(MP.tool==="b"?"":"b"));
 $("bkPieces").innerHTML=Object.entries(BKD).map(([k,d])=>`<button type="button" data-k="${k}"><i class="${d[4]?"g":""}">${esc(d[1]||"■")}</i>${esc(d[0])}</button>`).join("");
 $("bkPieces").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;bkKind=b.dataset.k;bkSave();bkPanel();setTool("b")});
@@ -1173,7 +1204,9 @@ mc.addEventListener("pointermove",e=>{
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
  if(REG){const p=s2w(e.offsetX,e.offsetY),gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
   {const q=resNear(p,8/view.z*PX);if(q)t+=` · ${RESN[q.k]}`}
-  if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
+  if(posOn&&MP.t){const w=wpn(),h=hAt(p.x,p.y),wet=WET,c=solve({e:p.x,n:-p.y},h,{e:MP.t.x,n:-MP.t.y},hAt(MP.t.x,MP.t.y),w,ballistics());
+   t+=wet!==NAVAL(w)?" · the gun can't stand here":` · gun here: ${isFinite(c.R)?c.az.toFixed(1)+"° / "+Math.round(c.R)+" m":"–"}`+(c.R>=w.mn&&c.R<=w.mx?"":" · out of range")}
+  else if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
    t+=` · ${Math.round(c.d)} m from gun · dial ${isFinite(c.R)?Math.round(c.R)+" m":"–"}`+(isFinite(c.R)&&c.R>=w.mn&&c.R<=w.mx?" · in reach":" · out of reach")}
   $("ro").textContent=t}
 });
@@ -1187,7 +1220,7 @@ mc.addEventListener("pointerup",e=>{
  if(drag&&!drag.moved&&!drag.mid&&REG){const p=s2w(e.offsetX,e.offsetY);
   if(MP.tool==="i")markImpact(p);
   else if(MP.tool==="b"){bkPlace(p);drag=null;return}
-  else if(MP.tool==="g"||!MP.g)MP.g=p;
+  else if(MP.tool==="g"||!MP.g&&!(posOn&&!MP.t))MP.g=p; // gun spots: the target comes first
   else MP.t=inSnap(p);
   if(MP.tool!=="i")setTool(""); // impact tool stays on so every shell of a volley can be marked
   show()}
@@ -1784,7 +1817,7 @@ document.addEventListener("keydown",e=>{
  const wl=v=>{$("ws").value=v;show()},wd=d=>{$("wd").value=((Math.round(num("wd"))+d)%360+360)%360;show()};
  const wpStep=d=>{const s=$("wp"),n=s.options.length;s.selectedIndex=(s.selectedIndex+d+n)%n;s.dispatchEvent(new Event("change",{bubbles:true}))};
  const act={m:()=>setView(!view3),Tab:togglePanel,g:()=>setTool(MP.tool==="g"?"":"g"),i:()=>setTool(MP.tool==="i"?"":"i"),r:()=>setTool(MP.tool==="r"?"":"r"),
-  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),o:()=>setRes(!resOn),p:()=>inOpen($("inBox").hidden),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
+  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),o:()=>setRes(!resOn),p:()=>inOpen($("inBox").hidden),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),v:()=>setPos(!posOn),
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
   ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
  if(/^[0-3]$/.test(k))act.w0=()=>wl([3,8.3,16.7,25][+k]);const fn=/^[0-3]$/.test(k)?act.w0:act[k]; // 0-3: wind sock positions
