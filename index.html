@@ -432,8 +432,16 @@ function waterIn(REG,x,y){ // the region map paints water blue-grey
  const o=(v*1024+u)*4,p=pxOf(REG);if(!p)return false;const r=p[o],g=p[o+1],b=p[o+2];return (b>r+10&&g>r+3)||(g>r+3&&b>=r-1&&r>140)} // blue rivers, or the grey-green sea of the island and home maps
 function pxOf(R){ // map pixels for the water test, read on first use
  if(!R.px&&R.img){const c=document.createElement("canvas");c.width=1024;c.height=888;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(R.img,0,0,1024,888);R.px=g.getImageData(0,0,1024,888).data}return R.px}
-const cutOf=(R,big)=>mapDet&&R.dets&&R.dets[mapDet]?(big?(R.dcuts[mapDet]||(R.dcuts[mapDet]=hexCut(R.dets[mapDet],2048,1776))):R.dcutSs[mapDet]) // detailed map (display only: water and coast tests keep reading the game's own map)
- :big?(R.cut||(R.cut=hexCut(R.img,1024,888))):R.cutS; // full-size cut made the first time it is drawn large
+/* Full-size cuts are made when a region is first drawn large. One takes ~10 ms and 15 MB, so at most one is made per frame (the small
+   one stands in meanwhile) and only the last ones seen are kept */
+let drawN=0,cutLast=-1;const CUTS=[];
+function bigCut(R,st){const o=st?R.dcuts:R,k=st||"cut";
+ if(!o[k]){if(cutLast===drawN){drawSoon();return null}cutLast=drawN;o[k]=st?hexCut(R.dets[st],2048,1776):hexCut(R.img,1024,888);CUTS.push({o,k,n:0})}
+ const e=CUTS.find(c=>c.o===o&&c.k===k);e.n=drawN;
+ if(CUTS.length>24){let j=0;for(let i=1;i<CUTS.length;i++)if(CUTS[i].n<CUTS[j].n)j=i;const c=CUTS[j];if(c.n<drawN-1){c.o[c.k].width=0;c.o[c.k]=null;CUTS.splice(j,1)}}
+ return o[k]}
+const cutOf=(R,big)=>mapDet&&R.dets&&R.dets[mapDet]?(big&&bigCut(R,mapDet)||R.dcutSs[mapDet]) // detailed map (display only: water and coast tests keep reading the game's own map)
+ :big&&bigCut(R,"")||R.cutS;
 const DET_ON=!$("mdBtn").hidden; // detailed maps from the TSE map mod (mt/)
 /* map styles: "" the game's own map; "mt" the TSE map mod; "mk" the Knights Map Mod of Science (dark roads). Display only: water and
    coast tests keep reading the game's map */
@@ -455,7 +463,7 @@ function objects(im){const d=pixels(im),n=im.width*im.height,b=new Uint8Array(n*
 /* each region image cut to its hex once, at full and quarter size: drawing then needs no clipping, and far zooms use the small one */
 function hexCut(img,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.beginPath();
  [[0,.5],[.25,0],[.75,0],[1,.5],[.75,1],[.25,1]].forEach(([u,v],i)=>g[i?"lineTo":"moveTo"](u*w,v*h));g.closePath();g.clip();g.imageSmoothingQuality="high";g.drawImage(img,0,0,w,h);return c}
-let dpend=false;function drawSoon(){if(dpend)return;dpend=true;requestAnimationFrame(()=>{dpend=false;draw()})}
+let dpend=false,ddirty=false;function drawSoon(){ddirty=true;if(dpend)return;dpend=true;requestAnimationFrame(t=>{dpend=false;if(ZT)stepZoom(t);if(ddirty)draw();if(ZT)drawSoon()})} // skipped when something else drew in the same frame
 function rsBump(R,heights){ // heights: this load changes heights (the reach depends on nothing else) // a region's data arrived. Only regions near the gun change its reach and the 3D block; the rest (loaded because the
  // map was panned or the cursor read a height over them) just redraw the 2D map, else every pan would recompute both (~0.7 s)
  if(R&&MP.g&&REG){const o=offOf(R.id),w=wpn(),reach=Math.max(w.mx*1.7+60,(terr&&terr.userData.span?terr.userData.span:1200)*0.72); // the reach scan and the 3D block around the gun
@@ -560,31 +568,32 @@ function solve(G,hG,T,hT,w,b,P){
 }
 /* where the gun can actually hit: march out along 180 bearings and keep the stretches whose dial range is within min..max */
 let ENV=null,ENVF=null,envKey="",heOn=false;try{heOn=localStorage.getItem("fhHE")==="1"}catch(e){}
-let envT=0;
-function envelope(fast){ // fast: while the gun is dragged. Thousands of range solutions take ~100 ms, too slow for every mouse move:
- // the reach goes away while the gun moves and a coarse one comes back once the drag pauses
- clearTimeout(envT);
- if(fast&&mode==="map"&&REG&&MP.g){if(ENV&&(ENV.G.e!==MP.g.x||ENV.G.n!==-MP.g.y)){ENV=null;ENVF=null;envKey=""}
-  envT=setTimeout(()=>{envelope0(true);draw()},150);return}
- envelope0(fast)}
-function envelope0(fast){
- if(mode!=="map"||!REG||!MP.g){ENV=null;return}
- const w=wpn(),b=ballistics(),key=[!!fast,heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
- if(key===envKey)return;envKey=key;
- const G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),NR=fast?60:180,far=w.mx*1.7+60,step=fast?Math.max(2,w.mx/55):Math.max(1,w.mx/250);
- const WP=windParams(),scan=bb=>{const rays=[];
-  for(let k=0;k<NR;k++){
-   const a=k/NR*2*Math.PI,se=Math.sin(a),cn=Math.cos(a),segs=[];let start=-1;
-   for(let r=step;r<=far;r+=step){
-    const T={e:G.e+se*r,n:G.n+cn*r},R=solve(G,hG,T,hAt(T.e,-T.n),w,bb,WP).R,ok=isFinite(R)&&R>=w.mn&&R<=w.mx;
-    if(ok&&start<0)start=r;else if(!ok&&start>=0){segs.push([start,r]);start=-1}
-   }
-   if(start>=0)segs.push([start,far]);rays.push(segs)}
-  return rays};
- ENV={G,NR,rays:scan(b)};
+let envJob=0,envFine=false,envBusy=false;
+/* The coarse reach (60 bearings, ~3 ms) is worked out at once, also on every step of a drag, so it stays on the map while the gun moves.
+   The fine one (180 bearings, ~40 ms) follows in small slices between frames once nothing is being dragged */
+function* envScan(bb,fast,G,hG,w,WP){const rays=[],NR=fast?60:180,far=w.mx*1.7+60,step=fast?Math.max(2,w.mx/55):Math.max(1,w.mx/250);
+ for(let k=0;k<NR;k++){
+  const a=k/NR*2*Math.PI,se=Math.sin(a),cn=Math.cos(a),segs=[];let start=-1;
+  for(let r=step;r<=far;r+=step){
+   const T={e:G.e+se*r,n:G.n+cn*r},R=solve(G,hG,T,hAt(T.e,-T.n),w,bb,WP).R,ok=isFinite(R)&&R>=w.mn&&R<=w.mx;
+   if(ok&&start<0)start=r;else if(!ok&&start>=0){segs.push([start,r]);start=-1}
+  }
+  if(start>=0)segs.push([start,far]);rays.push(segs);yield}
+ return rays}
+function* envGen(fast){const w=wpn(),b=ballistics(),G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),WP=windParams(),NR=fast?60:180;
+ const E={G,NR,rays:yield* envScan(b,fast,G,hG,w,WP)};
  // height effect layer: the same reach with height ignored, to compare boundaries bearing by bearing
- ENVF=heOn&&b.hc?{G,NR,rays:scan({...b,hc:false})}:null;
-}
+ const F=heOn&&b.hc?{G,NR,rays:yield* envScan({...b,hc:false},fast,G,hG,w,WP)}:null;
+ ENV=E;ENVF=F}
+function envelope(fast){
+ if(mode!=="map"||!REG||!MP.g){envJob++;envBusy=false;ENV=ENVF=null;envKey="";return}
+ const w=wpn(),b=ballistics(),key=[heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
+ if(key!==envKey){envKey=key;envJob++;envBusy=envFine=false;for(const _ of envGen(true));}
+ if(fast||envFine||envBusy)return;
+ envBusy=true;const my=++envJob,it=envGen(false);
+ const step=()=>{if(my!==envJob)return;const end=performance.now()+6;let r;do r=it.next();while(!r.done&&performance.now()<end);
+  if(!r.done){requestAnimationFrame(step);return}envBusy=false;envFine=true;drawSoon();if(scene&&!isDragging)build()};
+ requestAnimationFrame(step)}
 function inReach(T){ // is a world point inside the computed envelope?
  if(!ENV)return true;const dx=T.e-ENV.G.e,dn=T.n-ENV.G.n,r=Math.hypot(dx,dn);
  const k=Math.round((((Math.atan2(dx,dn))+2*Math.PI)%(2*Math.PI))/(2*Math.PI)*ENV.NR)%ENV.NR;
@@ -615,8 +624,8 @@ let BKRG=null;
 let lastG=null;
 function show(){
  // gun moved far past the target's reach: drop the target, so the 3D block does not stretch over half the world
- if(MP.g&&MP.t&&lastG&&(MP.g.x!==lastG.x||MP.g.y!==lastG.y)){const w=wpn();if(Math.hypot(MP.t.x-MP.g.x,MP.t.y-MP.g.y)>Math.max(2*w.mx,w.mx+300))MP.t=null}
- lastG=MP.g?{...MP.g}:null;
+ if(!gunDrag&&MP.g&&MP.t&&lastG&&(MP.g.x!==lastG.x||MP.g.y!==lastG.y)){const w=wpn();if(Math.hypot(MP.t.x-MP.g.x,MP.t.y-MP.g.y)>Math.max(2*w.mx,w.mx+300))MP.t=null}
+ if(!gunDrag)lastG=MP.g?{...MP.g}:null; // judged when the gun is put down, not on the way
  save();specs();
  if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t)}
  for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
@@ -644,7 +653,7 @@ function show(){
  if(mode==="map"&&near.length)st+=` <span class="warn">Your gun is inside a coastal gun's ${CG_RANGE} m range (${Math.round(near[0])} m away).</span>`;
  $("oSt").innerHTML=st;
  if(BKRG!==MP.rg){BKRG=MP.rg;bkNetsBuild()}bkPanel();
- draw();if(scene)build();
+ draw();if(scene){if(isDragging&&fig.classList.contains("mini"))dirty3=true;else build()} // the small preview is rebuilt when it next draws, not on every mouse move
 }
 function setMode(m){mode=m;$("mMap").setAttribute("aria-pressed",m==="map");$("mSpot").setAttribute("aria-pressed",m==="spot");
  document.querySelectorAll("[data-m]").forEach(el=>el.hidden=el.dataset.m!==m);lastSpan=0;terrKey="";if(m==="map")sizeMap();show();if(typeof setView==="function")setView(view3)}
@@ -845,7 +854,7 @@ function bkParts(n,c,put){ // which parts make up one cell, from its kind, tier 
   if(c.k==="shelter")put("FortArtilleryShelterRoof",0,0,0);
   if(c.k==="hearth")put("FortFirePit",0,0,0)}
  return true}
-function bk3D(){ // 3D: the game's bunker parts on the ground (true size), darker when damaged, flames when burning; boxes where no part fits
+function bk3D(){wake3(); // 3D: the game's bunker parts on the ground (true size), darker when damaged, flames when burning; boxes where no part fits
  if(!scene)return;if(bkG){scene.remove(bkG);bkG.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
  bkG=new THREE.Group();scene.add(bkG);if(mode!=="map"||!REG)return;
  const ex=+$("ex").value,box=new THREE.BoxGeometry(CELL,1,CELL).translate(0,0.5,0),parts={},dmB=new THREE.Object3D();
@@ -883,7 +892,7 @@ let HOV=null; // map cursor (frame metres) for the grid highlight
 const w2s=(x,y)=>[((x+HEXW/2)/PX)*view.z+view.x,((y+HEXH/2)/PX)*view.z+view.y];
 const s2w=(sx,sy)=>({x:((sx-view.x)/view.z)*PX-HEXW/2,y:((sy-view.y)/view.z)*PX-HEXH/2});
 function sizeMap(){MW=mfig.clientWidth;MH=mfig.clientHeight;const r=Math.min(2,devicePixelRatio||1);mc.width=MW*r;mc.height=MH*r;mx.setTransform(r,0,0,r,0,0);draw()}
-function fitView(){if(!MW)sizeMap();
+function fitView(){stopZoom();if(!MW)sizeMap();
  const VW=Math.max(200,mfig.clientWidth-(document.body.classList.contains("bkopen")&&!mfig.classList.contains("mini")?$("bk").offsetWidth:0)); // leave out what the bunker drawer covers
  if(MP.g&&MP.t){const z=Math.min(4,Math.max(0.5,Math.min(VW,MH)/(Math.hypot(MP.g.x-MP.t.x,MP.g.y-MP.t.y)/PX*1.8+60)));view.z=z;
   const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=VW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
@@ -900,7 +909,13 @@ function clampView(){if(!MW||!REG)return;
  if(bd<Infinity){view.x+=(c.x-bx)/PX*view.z;view.y+=(c.y-by)/PX*view.z}}
 function minZoom(){let x0=0,x1=0,y0=0,y1=0;for(const r of REGIONS){const o=offOf(r.id);x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y)}
  return Math.min(0.5,0.85*Math.min(MW/((x1-x0+HEXW)/PX),MH/((y1-y0+HEXH)/PX)))} // the whole world with a margin
-function zoomAt(f,sx,sy){const nz=Math.max(minZoom(),Math.min(14,view.z*f));f=nz/view.z;view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z=nz;drawSoon()}
+/* zoom glides to its target around a fixed screen point (the cursor; it follows the mouse while something is dragged) */
+let ZT=null;
+const stopZoom=()=>{ZT=null},panBusy=()=>!!ZT||!!(drag&&drag.moved&&!drag.what);
+function zoomAt(f,sx,sy){ZT={z:Math.max(minZoom(),Math.min(14,(ZT?ZT.z:view.z)*f)),sx,sy,t:ZT?ZT.t:0};drawSoon()}
+function stepZoom(now){const dt=ZT.t?Math.min(50,now-ZT.t):16,left=ZT.z/view.z;ZT.t=now;
+ const done=reduce||Math.abs(Math.log(left))<0.004,f=done?left:Math.pow(left,1-Math.exp(-dt/55)),{sx,sy}=ZT;
+ view.x=sx-(sx-view.x)*f;view.y=sy-(sy-view.y)*f;view.z*=f;ddirty=true;if(done)ZT=null}
 /* town and area names from the game's map markers (towns: names next to a town hall or relic base) */
 let LB={},namesOn=true;try{namesOn=localStorage.getItem("fhNames")!=="0"}catch(e){}
 fetch("labels.json").then(r=>r.json()).then(j=>{LB=j;draw();if(scene&&scene3())build()}).catch(()=>{});
@@ -977,7 +992,7 @@ async function inImport(blob){if(inBusy)return;if(mode!=="map")setMode("map");if
    cnt[s]=add.length/2;INT[s]=keep.concat(add)}
   INPIC={bmp,s:hit.s,cx:hit.cx,cy:hit.cy};inSave();
   const at=hexIdAt(hit.cx-me.x,hit.cy-me.y),o=hexC(MP.rg);
-  view.z=Math.min(4,Math.max(0.3,Math.min(MW/(2*hw/PX),MH/(2*hh/PX))));view.x=MW/2-((hit.cx-o.x+HEXW/2)/PX)*view.z;view.y=MH/2-((hit.cy-o.y+HEXH/2)/PX)*view.z;
+  stopZoom();view.z=Math.min(4,Math.max(0.3,Math.min(MW/(2*hw/PX),MH/(2*hh/PX))));view.x=MW/2-((hit.cx-o.x+HEXW/2)/PX)*view.z;view.y=MH/2-((hit.cy-o.y+HEXH/2)/PX)*view.z;
   inUI(`Placed at ${at?regionName(at):"the map's edge"}: ${cnt.w} Warden and ${cnt.c} Colonial marks. 1 screenshot pixel = ${(1/hit.s).toFixed(1)} m. Click a mark to aim at it.`);
  }catch(e){inUI({pic:"That file isn't a picture.",small:"The picture is too small to place.",load:"Couldn't load the maps to compare with. Check your connection and try again.",
    nomatch:"Couldn't find this place on the map. Use a screenshot of the in-game map with more roads or coast in view, and pick the region first."}[e.message]||"Something went wrong while reading the picture.")}
@@ -990,7 +1005,7 @@ $("inClr").addEventListener("click",()=>{INT={w:[],c:[]};INPIC=null;inPicOn=fals
 document.addEventListener("paste",e=>{const f=[...(e.clipboardData?e.clipboardData.files:[])].find(f=>f.type.startsWith("image/"));if(f){e.preventDefault();inImport(f)}});
 document.addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files"))e.preventDefault()});
 document.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f){e.preventDefault();inImport(f)}});
-function draw(){
+function draw(){ddirty=false;drawN++;
  if(!MW||mode!=="map")return;
  mx.clearRect(0,0,MW,MH);
  if(!REG)return;
@@ -1084,20 +1099,26 @@ function hitMarker(sx,sy){
  for(const k of ["t","g"]){const p=MP[k];if(!p)continue;const [x,y]=w2s(p.x,p.y);if(Math.hypot(sx-x,sy-y)<=16)return k}
  return null}
 mc.addEventListener("contextmenu",e=>{if(MP.tool!=="b")return;e.preventDefault();const h=bkHit(s2w(e.offsetX,e.offsetY));if(h)bkDelete([h.key])});
-mc.addEventListener("pointerdown",e=>{if(e.button===2)return;const m=MP.tool==="i"||MP.tool==="r"?null:hitMarker(e.offsetX,e.offsetY),p0=s2w(e.offsetX,e.offsetY);
- if(MP.tool==="b"&&!m){const h=bkHit(p0);if(h){
+mc.addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault()}); // no browser autoscroll: the middle button pans
+mc.addEventListener("pointerdown",e=>{if(e.button===2||drag)return;const mid=e.button===1,m=mid||MP.tool==="i"||MP.tool==="r"?null:hitMarker(e.offsetX,e.offsetY),p0=s2w(e.offsetX,e.offsetY);
+ if(MP.tool==="b"&&!m&&!mid){const h=bkHit(p0);if(h){
   drag={x:e.offsetX,y:e.offsetY,moved:false,cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,bk:{h,p0,single:e.shiftKey}};
   try{mc.setPointerCapture(e.pointerId)}catch(_){}mc.style.cursor="grabbing";return}}
- if(MP.tool==="r")MP.ruler={a:p0,b:p0};
- drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y,moved:false,what:m,ox:m?MP[m].x-p0.x:0,oy:m?MP[m].y-p0.y:0,
-  cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,ruler:MP.tool==="r"}; /* canvas origin in client space at drag start */try{mc.setPointerCapture(e.pointerId)}catch(_){}if(m)mc.style.cursor="grabbing"});
+ if(MP.tool==="r"&&!mid)MP.ruler={a:p0,b:p0};
+ drag={x:e.offsetX,y:e.offsetY,lx:e.offsetX,ly:e.offsetY,moved:false,mid,what:m,ox:m?MP[m].x-p0.x:0,oy:m?MP[m].y-p0.y:0,
+  cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,ruler:MP.tool==="r"&&!mid}; /* canvas origin in client space at drag start */try{mc.setPointerCapture(e.pointerId)}catch(_){}if(m)mc.style.cursor="grabbing"});
+function dropDrag(){ // the drag ended without a release here (window lost, touch taken over): keep what was moved, place nothing
+ if(!drag)return;const d=drag;drag=null;BKMOVE=null;mc.style.cursor="crosshair";if(d.what){gunDrag=false;isDragging=false;show()}else draw()}
+mc.addEventListener("pointercancel",dropDrag);
 mc.addEventListener("pointermove",e=>{
- if(drag){const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;
+ if(drag&&!e.buttons)dropDrag();
+ if(drag){if(ZT){ZT.sx=e.clientX-drag.cx0;ZT.sy=e.clientY-drag.cy0}
+  const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;
   if(drag.bk){if(drag.moved){const b=drag.bk,p=s2w(lx,ly);
    if(b.single){const L=toL(b.h.g,p.x,p.y);BKMOVE={g:b.h.g,ij:b.h.ij,di:Math.floor(L.u/CELL)-b.h.i,dj:Math.floor(L.v/CELL)-b.h.j}}
    else BKMOVE={g:b.h.g,dx:p.x-b.p0.x,dy:p.y-b.p0.y};drawSoon()}}
   else if(drag.ruler){if(drag.moved){MP.ruler.b=s2w(lx,ly);draw()}}
-  else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x=drag.vx+dx;view.y=drag.vy+dy;drawSoon()}}}
+  else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x+=lx-drag.lx;view.y+=ly-drag.ly;drag.lx=lx;drag.ly=ly;mc.style.cursor="grabbing";drawSoon()}}} // step by step: zooming or the map edge may move the view during the drag
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
  if(REG){const p=s2w(e.offsetX,e.offsetY),gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
   if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
@@ -1111,7 +1132,7 @@ mc.addEventListener("pointerup",e=>{
   else if(mv&&(mv.dx||mv.dy)){b.h.g.ox+=mv.dx;b.h.g.oy+=mv.dy;bkChanged()}
   else{bkPanel();draw();bk3D()}return}
  if(drag&&drag.ruler){if(!drag.moved)MP.ruler=null;drag=null;draw();return} // ruler mode never places markers
- if(drag&&!drag.moved&&REG){const p=s2w(e.offsetX,e.offsetY);
+ if(drag&&!drag.moved&&!drag.mid&&REG){const p=s2w(e.offsetX,e.offsetY);
   if(MP.tool==="i")markImpact(p);
   else if(MP.tool==="b"){bkPlace(p);drag=null;return}
   else if(MP.tool==="g"||!MP.g)MP.g=p;
@@ -1120,7 +1141,7 @@ mc.addEventListener("pointerup",e=>{
   show()}
  else if(drag&&drag.what){gunDrag=false;isDragging=false;show()} // final recompute (range envelope) after dragging a marker
  drag=null;mc.style.cursor="crosshair"});
-mc.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),e.offsetX,e.offsetY)},{passive:false});
+mc.addEventListener("wheel",e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);zoomAt(Math.exp(-Math.max(-300,Math.min(300,d))*0.0015),e.offsetX,e.offsetY)},{passive:false});
 const mro=new ResizeObserver(sizeMap);mro.observe(mfig);
 
 /* ---------- 3D ---------- */
@@ -1164,8 +1185,7 @@ function groundMat(map,ex){const m=new THREE.MeshLambertMaterial({map}),lt=map&&
    "#include <map_fragment>\nfloat dd=texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4;diffuseColor.rgb*=0.8+0.4*dd;"+shade)};
  m.customProgramCacheKey=()=>(lt?"ground-layers":"ground")+(gs?"-shade":"");
  return m}
-let LTEX=null; // the layer canvas of the last makeTex, handed to groundMat
-function makeTex(H,cx,cn,span,img,quick){LTEX=null;
+function* makeTex(H,cx,cn,span,img,quick){let LTEX=null; // LTEX: the layer canvas, handed to groundMat
  const N=quick?512:span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
  if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
@@ -1173,20 +1193,20 @@ function makeTex(H,cx,cn,span,img,quick){LTEX=null;
    g.save();g.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g.closePath();g.clip();
    g.drawImage(Rg.img,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g.restore()}
   // the game ground (layers: snow, sand, grass, roads...) over the map, keeping the map where it shows water or the ground has no data
-  const gr=[...RS].filter(([id,Rg])=>Rg.gimg);
+  yield;const gr=[...RS].filter(([id,Rg])=>Rg.gimg);
   if(gr.length){const mp=g.getImageData(0,0,N,N),c2=document.createElement("canvas");c2.width=c2.height=N;const g2=c2.getContext("2d");g2.imageSmoothingQuality="high";
    for(const [id,Rg] of gr){const o=offOf(id);g2.save();g2.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g2[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g2.closePath();g2.clip();
     g2.drawImage(Rg.gimg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g2.restore()}
-   const gd=g2.getImageData(0,0,N,N),a=gd.data,m=mp.data;
+   yield;const gd=g2.getImageData(0,0,N,N),a=gd.data,m=mp.data;yield;
    let ld=null,lc=null;const lr=gr.filter(([id,Rg])=>Rg.limg);
    if(lr.length&&LDET&&!quick){lc=document.createElement("canvas");lc.width=lc.height=N;const g3=lc.getContext("2d");g3.imageSmoothingEnabled=false;g3.fillStyle="#fff";g3.fillRect(0,0,N,N);
     for(const [id,Rg] of lr){const o=offOf(id);g3.save();g3.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g3[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g3.closePath();g3.clip();
      g3.drawImage(Rg.limg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g3.restore()}
-    ld=g3.getImageData(0,0,N,N)}
-   for(let q=0;q<a.length;q+=4){const r=m[q],gg=m[q+1],b=m[q+2],water=(b>r+10&&gg>r+3)||(gg>r+3&&b>=r-1&&r>140),
+    yield;ld=g3.getImageData(0,0,N,N);yield}
+   for(let q=0;q<a.length;q+=4){if(!(q&0x3ffff))yield;const r=m[q],gg=m[q+1],b=m[q+2],water=(b>r+10&&gg>r+3)||(gg>r+3&&b>=r-1&&r>140),
      empty=a[q+3]<200||Math.abs(a[q]-150)<5&&Math.abs(a[q+1]-150)<5&&Math.abs(a[q+2]-146)<5;
     if(water||empty){if(ld){ld.data[q]=ld.data[q+1]=255}continue}m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
-   g.putImageData(mp,0,0);
+   yield;g.putImageData(mp,0,0);yield;
    if(ld){lc.getContext("2d").putImageData(ld,0,0);LTEX=new THREE.CanvasTexture(lc);LTEX.magFilter=LTEX.minFilter=THREE.NearestFilter;LTEX.generateMipmaps=false;LTEX.size=N}}}
  if(img){const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.layerTex=LTEX;t.gpuShade=true;return t} // relief shading and contours: groundMat, per pixel on the GPU
  const id=g.getImageData(0,0,N,N),p=id.data,Q=N>1024?2:1,GN=N/Q,M=GN+2,hs=new Float32Array(M*M),st=span/GN; // shading at half the texture resolution: a quarter of the height lookups
@@ -1207,18 +1227,24 @@ function makeTex(H,cx,cn,span,img,quick){LTEX=null;
  g.putImageData(id,0,0);
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.layerTex=LTEX;return t;
 }
-function buildTerrain(H,cx,cn,span,ex,img,quick){
+function buildTerrain(...a){for(const _ of terrGen(...a));}
+/* full detail takes ~0.7 s: worked out in slices between frames while the old block stays up, and paused while something is dragged */
+let terrJ=0;const stopTerr=()=>{clearTimeout(terrT);terrJ++};
+function terrJob(args,done){const my=++terrJ,it=terrGen(...args),step=()=>{if(my!==terrJ)return;
+  if(!isDragging&&!panBusy()){const end=performance.now()+10;let r;do r=it.next();while(!r.done&&performance.now()<end);if(r.done){done();return}}requestAnimationFrame(step)};step()}
+function* terrGen(H,cx,cn,span,ex,img,quick){
+ const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
+ let lo=1e9;const q1=seg+1,P=pa.array,Nm=geo.attributes.normal.array,dd=span/seg;
+ for(let i=0;i<pa.count;i++){if(!(i&8191))yield;const h=H(P[i*3]+cx,P[i*3+1]+cn);P[i*3+2]=h*ex;if(h<lo)lo=h}
+ // normals straight from the height grid (central differences): much faster than computeVertexNormals on a million vertices
+ for(let j=0;j<q1;j++){if(!(j&15))yield;for(let i=0;i<q1;i++){const k=j*q1+i,zl=P[(i>0?k-1:k)*3+2],zr=P[(i<seg?k+1:k)*3+2],zu=P[(j>0?k-q1:k)*3+2],zd=P[(j<seg?k+q1:k)*3+2];
+  const nx=-(zr-zl)/(((i>0)+(i<seg))*dd),ny=(zd-zu)/(((j>0)+(j<seg))*dd),l=Math.hypot(nx,ny,1);Nm[k*3]=nx/l;Nm[k*3+1]=ny/l;Nm[k*3+2]=1/l}}
+ pa.needsUpdate=true;geo.attributes.normal.needsUpdate=true;
+ const tex=yield* makeTex(H,cx,cn,span,img,quick);yield;
  const prev=terr&&terr.userData.span?{cx:terr.userData.cx,cn:terr.userData.cn}:null;
  if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){if(o.material.map){o.material.map.layerTex&&o.material.map.layerTex.dispose();o.material.map.dispose()}o.material.dispose()}})}
  terr=new THREE.Group();terr.userData={cx,cn,span,lo:!!quick,prev};
- const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
- let lo=1e9;const q1=seg+1,P=pa.array,Nm=geo.attributes.normal.array,dd=span/seg;
- for(let i=0;i<pa.count;i++){const h=H(P[i*3]+cx,P[i*3+1]+cn);P[i*3+2]=h*ex;if(h<lo)lo=h}
- // normals straight from the height grid (central differences): much faster than computeVertexNormals on a million vertices
- for(let j=0;j<q1;j++)for(let i=0;i<q1;i++){const k=j*q1+i,zl=P[(i>0?k-1:k)*3+2],zr=P[(i<seg?k+1:k)*3+2],zu=P[(j>0?k-q1:k)*3+2],zd=P[(j<seg?k+q1:k)*3+2];
-  const nx=-(zr-zl)/(((i>0)+(i<seg))*dd),ny=(zd-zu)/(((j>0)+(j<seg))*dd),l=Math.hypot(nx,ny,1);Nm[k*3]=nx/l;Nm[k*3+1]=ny/l;Nm[k*3+2]=1/l}
- pa.needsUpdate=true;geo.attributes.normal.needsUpdate=true;
- const top=new THREE.Mesh(geo,groundMat(makeTex(H,cx,cn,span,img,quick),ex));terrTop=top;
+ const top=new THREE.Mesh(geo,groundMat(tex,ex));terrTop=top;
  top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
  // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
  const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
@@ -1229,7 +1255,7 @@ function buildTerrain(H,cx,cn,span,ex,img,quick){
   terr.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x6b5a40,side:THREE.DoubleSide})))}
  const bot=new THREE.Mesh(new THREE.PlaneGeometry(span,span),wall);bot.rotation.x=Math.PI/2;bot.position.set(cx,base,-cn);terr.add(bot);
  if(img&&!quick)addObjects(cx,cn,span,ex); // trees and buildings wait until the drag ends
- scene.add(terr);
+ scene.add(terr);wake3();
 }
 /* building model library (b/lib.bin, written by hmrip bexport): per model, sections of a colour, int16 vertices (cm/4, three.js axes)
    and uint16 triangles; expanded here to flat-shaded, vertex-coloured geometry shared by every region */
@@ -1403,12 +1429,13 @@ function scene3(){ // the solution 3D draws: the real one, or with no target yet
  if(mode!=="map"||!REG||!MP.g)return null;
  const G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),b=ballistics();
  return {G,T:G,A:G,hG,hT:hG,hS:0,w:wpn(),th:b.th,tn:b.tn,az:lastAz,d:0,R:NaN,Rh:NaN,hc:b.hc,drift:0,D:{e:0,n:0},disp:0,self:false,gunOnly:true}}
-function build(){
+let dirty3=false,awake3=0;const wake3=()=>{awake3=performance.now()+400}; // the 3D view draws at full rate only while something in it changes
+function build(){dirty3=false;wake3();
  const S=scene3();
  if(!UCYL){UCYL=keep(new THREE.CylinderGeometry(1,1,1,8).translate(0,0.5,0));USPH=keep(new THREE.SphereGeometry(1,12,8))}
  if(grp){scene.remove(grp);grp.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();o.material&&!o.material.userData.keep&&o.material.dispose()})}
  tags.forEach(t=>t.el.remove());tags=[];grp=null;shell=null;
- if(!S){if(terr){scene.remove(terr);terr=null;terrTop=null;terrKey=""}if(gunObj){ovl.remove(gunObj);gunObj=null}return}
+ if(!S){stopTerr();if(terr){scene.remove(terr);terr=null;terrTop=null;terrKey=""}if(gunObj){ovl.remove(gunObj);gunObj=null}return}
  grp=new THREE.Group();scene.add(grp);
  const ex=+$("ex").value,{G,T,A,hG,hT,hS}=S,isMap=mode==="map";
  const pts=isMap?[{e:G.e,n:G.n,h:hG},{e:T.e,n:T.n,h:hT}]:[{e:0,n:0,h:hS},{e:G.e,n:G.n,h:hG},{e:T.e,n:T.n,h:hT}];
@@ -1422,15 +1449,20 @@ function build(){
  let tcx=cx,tcn=cn,tspan=span;
  if(isMap){const reach=Math.max(S.w.mx*1.25+60,Math.hypot(T.e-G.e,T.n-G.n)+80);
   tspan=Math.min(2400,Math.ceil(reach*2/100)*100);tcx=Math.round(G.e/50)*50;tcn=Math.round(G.n/50)*50}
- const lo=isDragging&&!!terr;
- const key=[mode,lo?"lo":"hi",isMap?(REG&&REG.id+REG.step+!!(REG.obj||REG.prop)+"|RS"+RSGEN+"|"):pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|");
- const far=lo&&isMap&&terr.userData.span&&Math.max(Math.abs(G.e-terr.userData.cx),Math.abs(G.n-terr.userData.cn))>terr.userData.span*0.22; // dragged gun leaving the middle of the block
+ const u=terr&&terr.userData,off=u?Math.max(Math.abs(G.e-u.cx),Math.abs(G.n-u.cn)):1e9,here=!!u&&u.rg===(isMap?MP.rg:"");
+ if(isMap&&here&&u.span===tspan&&off<Math.min(tspan*0.12,S.w.mx*0.2+40)&&Math.max(Math.abs(T.e-u.cx),Math.abs(T.n-u.cn))<tspan/2-30){tcx=u.cx;tcn=u.cn} // a small move: the block at hand still covers the reach
+ const lo=isDragging&&!!terr,geo=[mode,isMap?REG.id:pts.map(p=>p.e.toFixed(0)+","+p.n.toFixed(0)+","+p.h).join(";"),tcx,tcn,tspan,ex].join("|"),
+  base=geo+(isMap?"|"+REG.step+!!(REG.obj||REG.prop)+"|"+RSGEN:""),
+  quick=lo||isMap&&fig.classList.contains("mini")&&!(u&&!u.lo&&u.base===base), // the small preview makes do with the quick block (~10 ms); full detail comes with the big view
+  key=(quick?"lo|":"hi|")+base;
+ const far=lo&&isMap&&u.span&&off>u.span*0.22; // dragged gun leaving the middle of the block
  if(key!==terrKey&&(!lo||far)){
-  const onlyLoads=terr&&key.replace(/|RSd+|/,"|")===terrKey.replace(/|RSd+|/,"|"); // neighbours finished loading: rebuild once, a moment later
-  clearTimeout(terrT);if(onlyLoads)terrT=setTimeout(()=>{terrKey="";if(scene3())build()},900);
-  else if(!terr||lo)buildTerrain(H,tcx,tcn,tspan,ex,isMap&&REG?REG.img:null,lo),terrKey=key;
-  else{terrKey=key;terrT=setTimeout(()=>buildTerrain(H,tcx,tcn,tspan,ex,isMap&&REG?REG.img:null),30)}}
- else if(!isDragging&&terr&&terr.userData.lo)terrKey=""; // released: the next build swaps the quick block for full detail
+  const args=q=>[H,tcx,tcn,tspan,ex,isMap?REG.img:null,q],mark=()=>Object.assign(terr.userData,{base,geo,rg:isMap?MP.rg:""}),make=q=>{buildTerrain(...args(q));mark()};
+  stopTerr();terrKey=key;
+  if(quick&&here&&!lo&&u.lo&&u.geo===geo)terrT=setTimeout(()=>make(true),300); // only map data arrived: once, a moment later
+  else if(quick)make(true);
+  else if(!isMap){if(!terr)make(false);else terrT=setTimeout(()=>make(false),30)}
+  else{if(!here||off>u.span*0.3||u.span<tspan)make(true);terrT=setTimeout(()=>terrJob(args(false),mark),terr.userData.lo?60:200)}}
  if(far&&drag&&gunDrag){const d0=terr.userData.prev;if(d0){const dx=tcx-d0.cx,dn=tcn-d0.cn;ctl.target.add(new THREE.Vector3(dx,0,-dn));cam.position.add(new THREE.Vector3(dx,0,-dn));ctl.update()}} // 2D drag: the 3D view travels with the gun // numbers and 2D update first, the new terrain a frame later
  const v=(e,h,n)=>new THREE.Vector3(e,h*ex,-n),sc=Math.max(1,span/260);
  if(!isMap){const sp=new THREE.Mesh(new THREE.ConeGeometry(2.5*sc,7*sc,12),new THREE.MeshLambertMaterial({color:"#2b4c7e"}));
@@ -1517,7 +1549,7 @@ function build(){
 }
 function fit(cx,cn,span,cy){lastSpan=span;const r=span*0.62;
  ctl.target.set(cx,cy,-cn);cam.position.set(cx+r*0.55,cy+r*0.8,-cn+r*0.95);cam.near=1;cam.far=span*12;cam.updateProjectionMatrix();ctl.update()}
-function size3(){const w=fig.clientWidth,h=fig.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+function size3(){wake3();const w=fig.clientWidth,h=fig.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 /* ---------- fire: animate a salvo landing at random inside the dispersion circle ---------- */
 let fx=[],fxG=null,fxScale=1;const BURSTS=[];
 function fire(){
@@ -1562,8 +1594,10 @@ function stepFx(now){
 let last3=0;
 function loop(t){
  requestAnimationFrame(loop);
- if(fig.classList.contains("mini")&&!fx.length&&t-last3<250)return; // the small preview only needs a few frames a second
- last3=t;
+ const mini=fig.classList.contains("mini"),since=t-last3;
+ if(!fx.length){if(mini&&(panBusy()||since<(terr&&!terr.userData.lo?250:100)))return; // small preview: a few frames a second, none while the map is panned or zoomed
+  ctl.update();if(performance.now()>awake3&&!dirty3&&since<(mini?1000:250))return} // nothing changes: a slow heartbeat is enough and leaves the graphics card to the game
+ last3=t;if(dirty3)build();
  stepFx(performance.now());ctl.update();ren.clear();ren.render(scene,cam);ren.clearDepth();ren.render(ovl,cam);
  const w=fig.clientWidth,h=fig.clientHeight,q=new THREE.Vector3();
  for(const tg of tags){q.copy(tg.p).project(cam);const vis=q.z<1&&Math.abs(q.x)<1.1&&Math.abs(q.y)<1.1;
@@ -1574,7 +1608,7 @@ try{
  scene=new THREE.Scene();scene.background=new THREE.Color("#c3ccd6");scene.fog=new THREE.Fog("#c3ccd6",900,5000);
  cam=new THREE.PerspectiveCamera(42,1,1,8000);
  ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(2,devicePixelRatio));fig.prepend(ren.domElement);
- ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.49;
+ ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.addEventListener("change",wake3);for(const k of ["pointerdown","pointermove","wheel"])fig.addEventListener(k,wake3,{passive:true,capture:true});ctl.maxPolarAngle=Math.PI*0.49;
  fxG=new THREE.Group();scene.add(fxG);$("fireBtn").addEventListener("click",fire);
  setInterval(()=>{if(BURSTS.length){const c=Date.now()-12000;while(BURSTS.length&&BURSTS[0].t<c)BURSTS.shift();draw()}},400);
  ren.autoClear=false;ovl=new THREE.Scene();
@@ -1616,7 +1650,7 @@ let view3=false;try{view3=localStorage.getItem("fhView")==="3d";if(localStorage.
 function setView(v3){view3=v3;const spot=mode!=="map",big3=view3||spot;
  mfig.classList.toggle("mini",big3&&!spot);fig.classList.toggle("mini",!big3);
  $("v2").setAttribute("aria-pressed",!big3);$("v3").setAttribute("aria-pressed",big3);$("v2").hidden=spot;
- try{localStorage.setItem("fhView",view3?"3d":"2d")}catch(e){}requestAnimationFrame(()=>{sizeMap();if(scene)size3()})}
+ try{localStorage.setItem("fhView",view3?"3d":"2d")}catch(e){}requestAnimationFrame(()=>{sizeMap();if(scene){size3();build()}})}
 function togglePanel(){const off=document.body.classList.toggle("nopanel");try{localStorage.setItem("fhPanel",off?"0":"1")}catch(e){}}
 for(const el of [mfig,fig]){ // a click on the small preview swaps the views
  const sw=e=>{if(!el.classList.contains("mini"))return;e.stopPropagation();e.preventDefault();if(e.type==="pointerdown")setView(el===fig)};
