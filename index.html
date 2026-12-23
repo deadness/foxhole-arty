@@ -160,7 +160,7 @@ body:not(.bkopen) .out>.bk{display:none}
 .how#help{position:fixed;inset:4vh max(4vw,16px);z-index:30;overflow:auto;max-width:1100px;margin:0 auto;background:#eef2f7f5;color:#0f1823;box-shadow:0 10px 40px #000a}
 .how .hx{position:absolute;right:16px;top:16px;color:#0f1823;border-color:#0f1823}
 .keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;font-size:15px}
-.tag.nm{background:#0f1823b0;font-weight:500;font-size:12px;transform:translate(-50%,-50%)}.tag.nm.tw{background:#3a2f1ec8;font-weight:700;font-size:13px}
+.tag.rs{background:#0f1823c8;font-weight:500;font-size:12px;padding:1px 6px 1px 3px;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px}.tag.rs img{width:18px;height:18px}.tag.nm{background:#0f1823b0;font-weight:500;font-size:12px;transform:translate(-50%,-50%)}.tag.nm.tw{background:#3a2f1ec8;font-weight:700;font-size:13px}
 @media(max-width:900px){#f.panel{width:min(330px,88vw)}.out{left:0}body:not(.nopanel) .out::before{content:"";position:absolute;inset:0;background:#0006;z-index:7}.out>.res .big{font-size:34px}}
 [hidden]{display:none!important}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
@@ -264,6 +264,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <button type="button" class="cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
 <button type="button" class="nm" id="mdBtn" aria-pressed="false" title="Map style: the game's map, the community TSE map mod, or the Knights Map Mod of Science (D cycles)"><span id="mdLab">Map: Game</span><kbd>D</kbd></button>
 <button type="button" class="nm" id="grBtn" aria-pressed="true" title="Map grid: the game's squares in a keypad and each keypad square in a keypad again (K)">Grid<kbd>K</kbd></button>
+<button type="button" class="nm" id="rsBtn" aria-pressed="true" title="Resource fields, mines and oil rigs of the current war (O)">Resources<kbd>O</kbd></button>
 <button type="button" class="nm" id="inBtn" aria-pressed="false" aria-expanded="false" aria-controls="inBox" title="Add enemy buildings from a screenshot of the in-game map (P, or paste with Ctrl+V)">Intel<kbd>P</kbd></button>
 <div class="inbox" id="inBox" role="group" aria-label="Intel from a screenshot" hidden>
 <p><b>Intel from a screenshot.</b> Open the map in the game, take a screenshot and press <kbd>Ctrl</kbd>+<kbd>V</kbd> here, or drop or choose the file. Zoom in for better accuracy. The picture never leaves your computer.</p>
@@ -314,7 +315,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <section class="band how" id="help" hidden>
 <button type="button" class="mini hx" id="helpX">Close</button>
 <h2>Shortcuts</h2>
-<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>V</kbd> intel from a map screenshot</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
+<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>V</kbd> intel from a map screenshot</span><span><kbd>C</kbd> coastal guns</span><span><kbd>O</kbd> resources of the current war</span><span><kbd>H</kbd> height effect</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
 <p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
 <h2>How the solution is worked out</h2>
 <div class="cols">
@@ -502,7 +503,7 @@ function ensureDetail(p){ // 1 m heights for the regions the gun and target stan
  if(R.step!==1&&!R.pH1)R.pH1=loadImg("h1/"+id+".png").then(im=>{R.h=heights(im);R.hw=im.width;R.hh=im.height;R.step=1;rsBump(R,1)}).catch(()=>{})}
 fetch("regions.json").then(r=>r.json()).then(j=>{
  REGIONS=j.regions;if(!REGIONS.some(r=>r.id===MP.rg))MP.rg=REGIONS[0].id;GRID={};for(const r of REGIONS)GRID[r.gx+","+r.gy]=r.id;
- loadRegion(MP.rg);
+ loadRegion(MP.rg);resTitle();resLoad();
 }).catch(()=>{$("mmsg").textContent="Couldn't load the region list."});
 
 /* ---------- wind compass ---------- */
@@ -953,6 +954,41 @@ function drawGrid(hexPath){
   const lab=g.text,[hx,hy]=w2s(HOV.x,HOV.y);mx.font="700 13px \"Barlow Condensed\",sans-serif";const tw=mx.measureText(lab).width;
   mx.fillStyle="#101a26e0";mx.fillRect(hx+14,hy+10,tw+10,18);mx.fillStyle="#ffd34d";mx.textAlign="left";mx.fillText(lab,hx+19,hy+23)}
  mx.restore()}
+/* resource fields, mines and oil rigs of the running war, read live from the game's public War API. Points are metres from their region's
+   centre. The last answer is kept, so the map has them at once and still has them when the API is down; a new war is noticed by its id */
+const WAPI="https://war-service-live.foxholeservices.com/api/worldconquest/",RESN={20:"Salvage field",21:"Component field",22:"Fuel field",23:"Sulfur field",32:"Sulfur mine",38:"Salvage mine",40:"Component mine",61:"Coal field",62:"Oil field",75:"Oil rig"};
+let RES={war:"",n:0,t:0,m:{}},resOn=true,resBusy=false;
+try{resOn=localStorage.getItem("fhResOn")!=="0";const v=JSON.parse(localStorage.getItem("fhRes"));if(v&&v.m)RES=v}catch(e){}
+const RIC={};for(const k in RESN)loadImg("ri/"+(k==="22"?62:k)+".png").then(im=>{RIC[k]=im;drawSoon()}).catch(()=>{}); // the game's own map icons
+const resTitle=x=>{$("rsBtn").title="Resource fields, mines and oil rigs of the current war (O)"+(RES.n?" · war "+RES.n+", read "+new Date(RES.t).toLocaleString():"")+(x||"")};
+async function resLoad(){ // once a minute: is it still the same war? The maps themselves every 10 minutes, or at once in a new war
+ if(!resOn||resBusy||document.hidden||!REGIONS.length)return;resBusy=true;
+ const get=async p=>{const r=await fetch(WAPI+p);if(!r.ok)throw Error(r.status);return r.json()};
+ try{const war=await get("war"),fresh=war.warId!==RES.war;
+  if(fresh||Date.now()-RES.t>6e5){
+   const ids=await get("maps"),old=fresh?{}:RES.m,m={},q=[...ids];let failed=0;
+   await Promise.all([0,1,2,3,4,5].map(async()=>{while(q.length){const id=q.shift(),R=REGIONS.find(r=>r.id.toLowerCase()===id.toLowerCase());if(!R)continue; // the API writes DeadLandsHex
+    try{const d=await get("maps/"+id+"/dynamic/public");m[R.id]=d.mapItems.filter(i=>RESN[i.iconType]).map(i=>[i.iconType,Math.round((i.x-0.5)*HEXW*10)/10,Math.round((i.y-0.5)*HEXH*10)/10,i.teamId==="WARDENS"?"W":i.teamId==="COLONIALS"?"C":"N"])}
+    catch(e){failed++;if(old[R.id])m[R.id]=old[R.id]}}}));
+   if(failed>ids.length/2)throw Error("maps");
+   const same=JSON.stringify(m)===JSON.stringify(RES.m);RES={war:war.warId,n:war.warNumber,t:failed?Date.now()-54e4:Date.now(),m}; // some regions missing: again in a minute
+   try{localStorage.setItem("fhRes",JSON.stringify(RES))}catch(e){}
+   if(!same){drawSoon();if(scene&&scene3()&&!isDragging)build()}}
+  resTitle()}catch(e){resTitle(" · the War API can't be reached right now")}
+ resBusy=false}
+setInterval(resLoad,60000);document.addEventListener("visibilitychange",resLoad);
+function setRes(on){resOn=on;$("rsBtn").setAttribute("aria-pressed",on);try{localStorage.setItem("fhResOn",on?"1":"0")}catch(e){}draw();if(scene&&scene3())build();resLoad()}
+function resNear(p,r){ // the resource nearest to a point, within r metres
+ if(!resOn||!p)return null;const id=hexIdAt(p.x,p.y);if(!id||!RES.m[id])return null;const o=offOf(id);let b=null,bd=r;
+ for(const i of RES.m[id]){const d=Math.hypot(i[1]+o.x-p.x,i[2]+o.y-p.y);if(d<bd){bd=d;b={k:i[0],x:i[1]+o.x,y:i[2]+o.y}}}return b}
+function drawRes(){if(!resOn||view.z<0.22)return;
+ const s=Math.max(13,Math.min(30,14+view.z*7)),lab=[],h=HOV&&!drag?resNear(HOV,s*0.6/view.z*PX):null;
+ for(const id in RES.m){const o=offOf(id),[cx,cy]=w2s(o.x,o.y),rw=512*view.z+s,rh=444*view.z+s;if(cx+rw<0||cy+rh<0||cx-rw>MW||cy-rh>MH)continue;
+  for(const [k,x,y,t] of RES.m[id]){const [sx,sy]=w2s(x+o.x,y+o.y),ic=RIC[k];if(!ic||sx<-s||sy<-s||sx>MW+s||sy>MH+s)continue;
+   mx.fillStyle=t==="W"?"#245682e8":t==="C"?"#516c4be8":"#101a26b8";circle(sx,sy,s*0.66);mx.fill();mx.drawImage(ic,sx-s/2,sy-s/2,s,s); // disc: dark, or the owner's colour
+   if(view.z>=1.8||h&&Math.abs(h.x-x-o.x)<0.1&&Math.abs(h.y-y-o.y)<0.1)lab.push([RESN[k]+(t==="W"?" (Warden)":t==="C"?" (Colonial)":""),sx,sy-s*0.66-5])}}
+ if(!lab.length)return;mx.font="600 12px Barlow,sans-serif";mx.textAlign="center";mx.lineJoin="round";mx.lineWidth=3;mx.strokeStyle="#0d1520d0";mx.fillStyle="#fff";
+ for(const [n,x,y] of lab){mx.strokeText(n,x,y);mx.fillText(n,x,y)}mx.textAlign="left"}
 /* intel: buildings read off a screenshot of the in-game map (intel.js, in workers). Points are world metres (hexC frame), so
    they stay put when the gun's region changes */
 let INT={w:[],c:[]},INPIC=null,inSide="w",inPicOn=false,inBusy=false;
@@ -1023,7 +1059,7 @@ function draw(){ddirty=false;drawN++;
  inDraw();
  mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
  for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
- drawNames();const pz=view.z/PX,w=wpn();bkDraw(pz);
+ drawRes();drawNames();const pz=view.z/PX,w=wpn();bkDraw(pz);
  if(MP.g){const [gx,gy]=w2s(MP.g.x,MP.g.y);
   if(ENV&&ENVF){ // height effect: where the outer/inner reach moves because of terrain height
    const da=Math.PI/ENV.NR*1.06,band=(fill,pairs)=>{mx.fillStyle=fill;mx.beginPath();
@@ -1121,6 +1157,7 @@ mc.addEventListener("pointermove",e=>{
   else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x+=lx-drag.lx;view.y+=ly-drag.ly;drag.lx=lx;drag.ly=ly;mc.style.cursor="grabbing";drawSoon()}}} // step by step: zooming or the map edge may move the view during the drag
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
  if(REG){const p=s2w(e.offsetX,e.offsetY),gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
+  {const q=resNear(p,Math.max(4,9/view.z*PX));if(q)t+=` · ${RESN[q.k]}`}
   if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
    t+=` · ${Math.round(c.d)} m from gun · dial ${isFinite(c.R)?Math.round(c.R)+" m":"–"}`+(isFinite(c.R)&&c.R>=w.mn&&c.R<=w.mx?" · in reach":" · out of reach")}
   $("ro").textContent=t}
@@ -1585,6 +1622,10 @@ function build(){dirty3=false;wake3();
    for(const m of L){const x=m.x+o.x,y=m.y+o.y;if(Math.abs(x-tcx)>tspan/2-20||Math.abs(-y-tcn)>tspan/2-20||n3>80)continue;
     if(m.k<2&&Math.min(Math.hypot(x-G.e,y+G.n),Math.hypot(x-T.e,y+T.n))>350)continue;n3++; // towns everywhere, area names only near gun and target
     tags.push({el:tag(m.t,m.k===2?"nm tw":"nm"),p:v(x,hAt(x,y)+(m.k===2?14:8),-y)})}}}
+ if(isMap&&resOn){const L=[],hf=tspan/2-5; // resources on the block, nearest to the gun or target first
+  for(const id in RES.m){const o=offOf(id);if(Math.abs(o.x-tcx)>hf+HEXW/2||Math.abs(-o.y-tcn)>hf+HEXH/2)continue;
+   for(const [k,x0,y0] of RES.m[id]){const x=x0+o.x,y=y0+o.y;if(Math.abs(x-tcx)<hf&&Math.abs(-y-tcn)<hf)L.push([Math.min(Math.hypot(x-G.e,y+G.n),Math.hypot(x-T.e,y+T.n)),k,x,y])}}
+  L.sort((a,b)=>a[0]-b[0]);for(const [,k,x,y] of L.slice(0,40)){const el=tag(RESN[k],"rs"),im=new Image();im.src="ri/"+(k===22?62:k)+".png";im.alt="";el.prepend(im);tags.push({el,p:v(x,hAt(x,y)+7,-y)})}}
  if(isMap){ // hex borders draped on the ground: each region edge once, clipped to the terrain block
   const pos=[],tri=[],half=tspan/2-1,seen=new Set(),stp=Math.max(3,tspan/300),W2=HEXW/2,W4=HEXW/4,H2=HEXH/2,bw=Math.max(1.5,1.1*sc);
   const VX=[[W2,0],[W4,H2],[-W4,H2],[-W2,0],[-W4,-H2],[W4,-H2]];
@@ -1716,6 +1757,7 @@ for(const el of [mfig,fig]){ // a click on the small preview swaps the views
 $("v2").addEventListener("click",()=>setView(false));$("v3").addEventListener("click",()=>setView(true));$("pBtn").addEventListener("click",togglePanel);
 $("nmBtn").addEventListener("click",()=>setNames(!namesOn));$("nmBtn").setAttribute("aria-pressed",namesOn);
 $("mdBtn").addEventListener("click",nextMap);$("mdBtn").setAttribute("aria-pressed",!!mapDet);$("mdLab").textContent="Map: "+MSNAME[mapDet];
+$("rsBtn").addEventListener("click",()=>setRes(!resOn));$("rsBtn").setAttribute("aria-pressed",resOn);
 $("grBtn").addEventListener("click",()=>setGrid(!gridOn));$("grBtn").setAttribute("aria-pressed",gridOn);
 $("bkClose").addEventListener("click",()=>setBk(false));
 const help=on=>{$("help").hidden=!on};$("helpBtn").addEventListener("click",()=>help(true));$("helpX").addEventListener("click",()=>help(false));
@@ -1727,7 +1769,7 @@ document.addEventListener("keydown",e=>{
  const wl=v=>{$("ws").value=v;show()},wd=d=>{$("wd").value=((Math.round(num("wd"))+d)%360+360)%360;show()};
  const wpStep=d=>{const s=$("wp"),n=s.options.length;s.selectedIndex=(s.selectedIndex+d+n)%n;s.dispatchEvent(new Event("change",{bubbles:true}))};
  const act={m:()=>setView(!view3),Tab:togglePanel,g:()=>setTool(MP.tool==="g"?"":"g"),i:()=>setTool(MP.tool==="i"?"":"i"),r:()=>setTool(MP.tool==="r"?"":"r"),
-  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),p:()=>inOpen($("inBox").hidden),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
+  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),o:()=>setRes(!resOn),p:()=>inOpen($("inBox").hidden),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
   ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
  if(/^[0-3]$/.test(k))act.w0=()=>wl([3,8.3,16.7,25][+k]);const fn=/^[0-3]$/.test(k)?act.w0:act[k]; // 0-3: wind sock positions
