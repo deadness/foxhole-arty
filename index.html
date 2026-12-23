@@ -1167,7 +1167,7 @@ function detailTex(){if(DETAIL)return DETAIL;const n=256,c=document.createElemen
    LTILE metres and mixed per metre by g/l/<Region>.png (r = strongest layer, g = second, b = share of the strongest). They multiply
    the baked colour, so the map colour holds on average and close views show grass blades, stones and ruts. */
 let LDET=null,pLDET=null;const LTILE=4;
-function loadLDet(){if(!pLDET)pLDET=loadTexArr("g/ld.jpg",256).then(t=>{LDET=t;rsBump()}).catch(()=>{});return pLDET}
+function loadLDet(){if(!pLDET)pLDET=loadTexArr("g/ld.jpg",256).then(t=>{LDET=t;rsBump();prewarm()}).catch(()=>{});return pLDET}
 function groundMat(map,ex){const m=new THREE.MeshLambertMaterial({map}),lt=map&&map.layerTex,gs=!!(map&&map.gpuShade);
  m.onBeforeCompile=sh=>{sh.uniforms.dtex={value:detailTex()};sh.uniforms.uEx={value:ex||1};
   sh.vertexShader="varying vec2 vWp;\nvarying vec3 vWn;\nvarying float vWy;\n"+sh.vertexShader.replace("#include <worldpos_vertex>","#include <worldpos_vertex>\nvec4 wp4=modelMatrix*vec4(transformed,1.0);vWp=wp4.xz;vWy=wp4.y;vWn=normalize(mat3(modelMatrix)*objectNormal);");
@@ -1185,7 +1185,60 @@ function groundMat(map,ex){const m=new THREE.MeshLambertMaterial({map}),lt=map&&
    "#include <map_fragment>\nfloat dd=texture2D(dtex,vWp/23.0).r*0.6+texture2D(dtex,vWp/3.1).r*0.4;diffuseColor.rgb*=0.8+0.4*dd;"+shade)};
  m.customProgramCacheKey=()=>(lt?"ground-layers":"ground")+(gs?"-shade":"");
  return m}
-function* makeTex(H,cx,cn,span,img,quick){let LTEX=null; // LTEX: the layer canvas, handed to groundMat
+/* The full ground texture (up to 4096 px) and its layer map, made and sent to the graphics card in strips: reading or sending it whole
+   stops the page for ~0.1 s at a time. Only for terrJob: it waits while the pictures are unpacked off
+   the main thread (an <img> would be unpacked in the middle of a drawing step) */
+function* tileTex(cx,cn,span){
+ const N=span>1100?4096:span>420?2048:1024,TH=128,k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k,HX=[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]];
+ const near=[...RS].filter(([id,Q])=>Q.img).map(([id,Q])=>({Q,o:offOf(id)})).filter(({o})=>Math.abs(o.x-cx)<=span/2+HEXW/2&&Math.abs(o.y+cn)<=span/2+HEXH/2);
+ const layers=LDET&&near.some(({Q})=>Q.gimg&&Q.limg),pics=new Map();let ready=false,ok=false,over=false;
+ const unpack=i=>fetch(i.src,{cache:"force-cache"}).then(r=>r.blob()).then(b=>createImageBitmap(b,{premultiplyAlpha:"none",colorSpaceConversion:"none"})).then(b=>{over?b.close():pics.set(i,b)}).catch(()=>{}); // failed: the <img> itself is drawn
+ const strip=()=>{const c=document.createElement("canvas");c.width=N;c.height=TH;const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";return g};
+ const blank=()=>{const t=new THREE.DataTexture(null,N,N,THREE.RGBAFormat);t.flipY=true;t.generateMipmaps=false;t.needsUpdate=true;return t};
+ const send=(d,t,y)=>ren.copyTextureToTexture(new THREE.Vector2(0,N-y-TH),new THREE.DataTexture(d.data,N,TH,THREE.RGBAFormat),t);
+ const g=strip(),g2=strip(),g3=layers?strip():null,t=blank(),lt=layers?blank():null;
+ t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=8;t.gpuShade=true;t.layerTex=lt;if(lt){lt.size=N;g3.imageSmoothingEnabled=false}
+ try{
+  Promise.all(near.flatMap(({Q})=>[Q.img,Q.gimg,layers&&Q.limg]).filter(Boolean).map(unpack)).then(()=>{ready=true});while(!ready)yield 1;
+  for(let y0=0;y0<N;y0+=TH){
+   const paint=(c,what)=>{for(const {Q,o} of near){const im=Q[what];if(!im||Y(o.y-HEXH/2)>y0+TH||Y(o.y+HEXH/2)<y0)continue;
+    c.save();c.beginPath();HX.forEach(([a,b],i)=>c[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)-y0));c.closePath();c.clip();
+    c.drawImage(pics.get(im)||im,X(o.x-HEXW/2),Y(o.y-HEXH/2)-y0,HEXW*k,HEXH*k);c.restore()}};
+   g.fillStyle="#9aa4a6";g.fillRect(0,0,N,TH);paint(g,"img");yield;g2.clearRect(0,0,N,TH);paint(g2,"gimg");yield;
+   if(lt){g3.fillStyle="#fff";g3.fillRect(0,0,N,TH);paint(g3,"limg");yield}
+   // the game ground over the map, keeping the map where it shows water or the ground has no data
+   const mp=g.getImageData(0,0,N,TH),m=mp.data,a=g2.getImageData(0,0,N,TH).data,ld=lt?g3.getImageData(0,0,N,TH):null;yield;
+   for(let q=0;q<a.length;q+=4){const r=m[q],gg=m[q+1],b=m[q+2];
+    if((b>r+10&&gg>r+3)||(gg>r+3&&b>=r-1&&r>140)||a[q+3]<200||Math.abs(a[q]-150)<5&&Math.abs(a[q+1]-150)<5&&Math.abs(a[q+2]-146)<5){if(ld)ld.data[q]=ld.data[q+1]=255;continue}
+    m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
+   yield;send(mp,t,y0);if(lt)send(ld,lt,y0);yield}
+  const gl=ren.getContext();ren.state.bindTexture(gl.TEXTURE_2D,ren.properties.get(t).__webglTexture);gl.generateMipmap(gl.TEXTURE_2D);ren.state.unbindTexture();yield 1;
+  ok=true;return t}
+ finally{over=true;for(const b of pics.values())b.close();if(!ok){t.dispose();lt&&lt.dispose()}}}
+/* sends an object's shaders, textures and shapes to the graphics card before it is shown (one triangle into a 1 px picture), so the
+   first real frame has nothing left to load */
+let WARM=null;
+function warm(o){if(!WARM){WARM=new THREE.Scene();WARM.fog=scene.fog;for(const l of scene.children)if(l.isLight)WARM.add(l.clone());WARM.userData.rt=new THREE.WebGLRenderTarget(1,1)}
+ const p=o.parent,g=o.geometry,r=g.drawRange,fc=o.frustumCulled;g.drawRange={start:0,count:3};o.frustumCulled=false;WARM.add(o);
+ ren.setRenderTarget(WARM.userData.rt);ren.render(WARM,cam);ren.setRenderTarget(null);
+ g.drawRange=r;o.frustumCulled=fc;p?p.add(o):WARM.remove(o)}
+/* shaders and shared texture sheets of the full block, a moment after they arrive, while the page is still loading anyway */
+let warmed=false;
+function prewarm(){if(warmed||!scene||!PLIB||!BLIB||!LDET)return;warmed=true;
+ const one=(G,m)=>{const o=new THREE.InstancedMesh(G.find(Boolean),m,1);o.setMatrixAt(0,new THREE.Matrix4());return o};
+ const ground=()=>{const px=()=>{const t=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat);t.needsUpdate=true;return t},t=px();t.layerTex=px();t.layerTex.size=1;t.gpuShade=true;return new THREE.Mesh(new THREE.PlaneGeometry(1,1),groundMat(t,1))};
+ const L=[()=>one(PLIB,propMat()),()=>one(BLIB,bldMat()),ground],next=()=>{if(!L.length)return;if(!isDragging&&!panBusy())warm(L.shift()());setTimeout(next,120)};setTimeout(next,120)}
+function freeTerr(g){g.traverse(o=>{const G=o.geometry,m=o.material;if(G&&!G.userData.keep){if(G.userData.shared){G.deleteAttribute("uv");G.setIndex(null)}G.dispose()} // the grid's index and uv live on for the next block
+ if(m&&!m.userData.keep){if(m.map){m.map.layerTex&&m.map.layerTex.dispose();m.map.dispose()}m.dispose()}})}
+const GRIDS=new Map(); // index and texture coordinates of a seg × seg grid (32 MB at 1024): the small ones and the last large one are kept
+function* gridOf(seg){let e=GRIDS.get(seg);if(e)return e;
+ const q=seg+1,uv=new Float32Array(q*q*2),ix=new (q*q>65535?Uint32Array:Uint16Array)(seg*seg*6);let n=0;
+ for(let j=0;j<q;j++){if(!(j&31))yield;for(let i=0;i<q;i++){const k=j*q+i;uv[k*2]=i/seg;uv[k*2+1]=1-j/seg;
+  if(i<seg&&j<seg){ix[n++]=k;ix[n++]=k+q;ix[n++]=k+1;ix[n++]=k+q;ix[n++]=k+q+1;ix[n++]=k+1}}}
+ e={uv:new THREE.BufferAttribute(uv,2),ix:new THREE.BufferAttribute(ix,1)};
+ if(seg>140)for(const k of [...GRIDS.keys()])if(k>140)GRIDS.delete(k);
+ GRIDS.set(seg,e);return e}
+function* makeTex(H,cx,cn,span,img,quick){ // the quick block's texture, and the drawn-up ground of spotter mode
  const N=quick?512:span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
  if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
@@ -1198,17 +1251,11 @@ function* makeTex(H,cx,cn,span,img,quick){let LTEX=null; // LTEX: the layer canv
    for(const [id,Rg] of gr){const o=offOf(id);g2.save();g2.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g2[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g2.closePath();g2.clip();
     g2.drawImage(Rg.gimg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g2.restore()}
    yield;const gd=g2.getImageData(0,0,N,N),a=gd.data,m=mp.data;yield;
-   let ld=null,lc=null;const lr=gr.filter(([id,Rg])=>Rg.limg);
-   if(lr.length&&LDET&&!quick){lc=document.createElement("canvas");lc.width=lc.height=N;const g3=lc.getContext("2d");g3.imageSmoothingEnabled=false;g3.fillStyle="#fff";g3.fillRect(0,0,N,N);
-    for(const [id,Rg] of lr){const o=offOf(id);g3.save();g3.beginPath();[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]].forEach(([a,b],i)=>g3[i?"lineTo":"moveTo"](X(o.x+a*HEXW/4),Y(o.y+b*HEXH/2)));g3.closePath();g3.clip();
-     g3.drawImage(Rg.limg,X(o.x-HEXW/2),Y(o.y-HEXH/2),HEXW*k,HEXH*k);g3.restore()}
-    yield;ld=g3.getImageData(0,0,N,N);yield}
    for(let q=0;q<a.length;q+=4){if(!(q&0x3ffff))yield;const r=m[q],gg=m[q+1],b=m[q+2],water=(b>r+10&&gg>r+3)||(gg>r+3&&b>=r-1&&r>140),
      empty=a[q+3]<200||Math.abs(a[q]-150)<5&&Math.abs(a[q+1]-150)<5&&Math.abs(a[q+2]-146)<5;
-    if(water||empty){if(ld){ld.data[q]=ld.data[q+1]=255}continue}m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
-   yield;g.putImageData(mp,0,0);yield;
-   if(ld){lc.getContext("2d").putImageData(ld,0,0);LTEX=new THREE.CanvasTexture(lc);LTEX.magFilter=LTEX.minFilter=THREE.NearestFilter;LTEX.generateMipmaps=false;LTEX.size=N}}}
- if(img){const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.layerTex=LTEX;t.gpuShade=true;return t} // relief shading and contours: groundMat, per pixel on the GPU
+    if(water||empty)continue;m[q]=a[q];m[q+1]=a[q+1];m[q+2]=a[q+2]}
+   yield;g.putImageData(mp,0,0);yield}}
+ if(img){const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.gpuShade=true;return t} // relief shading and contours: groundMat, per pixel on the GPU
  const id=g.getImageData(0,0,N,N),p=id.data,Q=N>1024?2:1,GN=N/Q,M=GN+2,hs=new Float32Array(M*M),st=span/GN; // shading at half the texture resolution: a quarter of the height lookups
  for(let j=0;j<M;j++)for(let i=0;i<M;i++)hs[j*M+i]=H(cx-span/2+(i-0.5)*st,cn+span/2-(j-0.5)*st);
  let lo=1e9,hi=-1e9;for(const v of hs){lo=Math.min(lo,v);hi=Math.max(hi,v)}
@@ -1225,43 +1272,54 @@ function* makeTex(H,cx,cn,span,img,quick){let LTEX=null; // LTEX: the layer canv
   if(!img){const t=(hs[(((j/Q)|0)+1)*M+((i/Q)|0)+1]-lo)/Math.max(1,hi-lo);p[o]=112+90*t;p[o+1]=125+70*t;p[o+2]=70+70*t}
   p[o]=Math.min(255,p[o]*f);p[o+1]=Math.min(255,p[o+1]*f);p[o+2]=Math.min(255,p[o+2]*f);p[o+3]=255}}
  g.putImageData(id,0,0);
- const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.layerTex=LTEX;return t;
+ const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
 }
 function buildTerrain(...a){for(const _ of terrGen(...a));}
-/* full detail takes ~0.7 s: worked out in slices between frames while the old block stays up, and paused while something is dragged */
+/* full detail takes ~0.7 s: worked out in slices between frames while the old block stays up, and paused while something is dragged.
+   A step that yields 1 gave the graphics card work: the rest waits for the next frame */
 let terrJ=0;const stopTerr=()=>{clearTimeout(terrT);terrJ++};
-function terrJob(args,done){const my=++terrJ,it=terrGen(...args),step=()=>{if(my!==terrJ)return;
-  if(!isDragging&&!panBusy()){const end=performance.now()+10;let r;do r=it.next();while(!r.done&&performance.now()<end);if(r.done){done();return}}requestAnimationFrame(step)};step()}
+function terrJob(args,done){const my=++terrJ,it=terrGen(...args),step=()=>{if(my!==terrJ){it.return();return}
+  if(!isDragging&&!panBusy()){const end=performance.now()+8;let r;do r=it.next();while(!r.done&&!r.value&&performance.now()<end);if(r.done){done();return}}requestAnimationFrame(step)};step()}
 function* terrGen(H,cx,cn,span,ex,img,quick){
- const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),geo=new THREE.PlaneGeometry(span,span,seg,seg),pa=geo.attributes.position;
- let lo=1e9;const q1=seg+1,P=pa.array,Nm=geo.attributes.normal.array,dd=span/seg;
- for(let i=0;i<pa.count;i++){if(!(i&8191))yield;const h=H(P[i*3]+cx,P[i*3+1]+cn);P[i*3+2]=h*ex;if(h<lo)lo=h}
+ const full=!!img&&!quick,nt=new THREE.Group();let ok=false,tex=null;
+ try{
+ const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),q1=seg+1,dd=span/seg,grid=yield* gridOf(seg);
+ const geo=new THREE.BufferGeometry(),P=new Float32Array(q1*q1*3),Nm=new Float32Array(q1*q1*3),pa=new THREE.BufferAttribute(P,3);geo.userData.shared=true;
+ let lo=1e9,hi=-1e9;
+ for(let j=0;j<q1;j++){if(!(j&7))yield;const y=span/2-j*dd;for(let i=0;i<q1;i++){const k=(j*q1+i)*3,x=i*dd-span/2,h=H(x+cx,y+cn);P[k]=x;P[k+1]=y;P[k+2]=h*ex;if(h<lo)lo=h;if(h>hi)hi=h}}
  // normals straight from the height grid (central differences): much faster than computeVertexNormals on a million vertices
  for(let j=0;j<q1;j++){if(!(j&15))yield;for(let i=0;i<q1;i++){const k=j*q1+i,zl=P[(i>0?k-1:k)*3+2],zr=P[(i<seg?k+1:k)*3+2],zu=P[(j>0?k-q1:k)*3+2],zd=P[(j<seg?k+q1:k)*3+2];
   const nx=-(zr-zl)/(((i>0)+(i<seg))*dd),ny=(zd-zu)/(((j>0)+(j<seg))*dd),l=Math.hypot(nx,ny,1);Nm[k*3]=nx/l;Nm[k*3+1]=ny/l;Nm[k*3+2]=1/l}}
- pa.needsUpdate=true;geo.attributes.normal.needsUpdate=true;
- const tex=yield* makeTex(H,cx,cn,span,img,quick);yield;
- const prev=terr&&terr.userData.span?{cx:terr.userData.cx,cn:terr.userData.cn}:null;
- if(terr){scene.remove(terr);terr.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();if(o.material&&!o.material.userData.keep){if(o.material.map){o.material.map.layerTex&&o.material.map.layerTex.dispose();o.material.map.dispose()}o.material.dispose()}})}
- terr=new THREE.Group();terr.userData={cx,cn,span,lo:!!quick,prev};
- const top=new THREE.Mesh(geo,groundMat(tex,ex));terrTop=top;
- top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);terr.add(top);
+ geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,(lo+hi)/2*ex),Math.hypot(span/Math.SQRT2,(hi-lo)/2*ex));
+ tex=yield* (full?tileTex(cx,cn,span):makeTex(H,cx,cn,span,img,quick));yield;
+ const top=new THREE.Mesh(geo,groundMat(tex,ex));
+ const parts=[["uv",grid.uv],["position",pa],["normal",new THREE.BufferAttribute(Nm,3)]];geo.setIndex(grid.ix);
+ if(full){nt.add(top);geo.setAttribute("position",pa);warm(top);yield 1;geo.setAttribute("normal",parts[2][1]);warm(top);yield 1;geo.setAttribute("uv",grid.uv);warm(top);yield 1}
+ else for(const [n,v] of parts)geo.setAttribute(n,v);
+ top.rotation.x=-Math.PI/2;top.position.set(cx,0,-cn);nt.add(top);
  // skirt: four walls from the terrain edge down to a common base, so the patch reads as a solid block
  const base=(lo-Math.max(8,span*0.04))*ex,wall=new THREE.MeshLambertMaterial({color:0x6b5a40}),q=seg+1;
  const edges=[[0,1,0],[q*seg,1,0],[0,q,1],[seg,q,1]];
  for(const [s0,stp] of edges){const v=[];for(let k=0;k<q;k++){const i=s0+k*stp,x=pa.getX(i)+cx,y=pa.getY(i)+cn,z=pa.getZ(i);v.push(x,z,-y,x,base,-y)}
   const ix=[];for(let k=0;k<seg;k++){const a=k*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();
-  terr.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x6b5a40,side:THREE.DoubleSide})))}
- const bot=new THREE.Mesh(new THREE.PlaneGeometry(span,span),wall);bot.rotation.x=Math.PI/2;bot.position.set(cx,base,-cn);terr.add(bot);
- if(img&&!quick)addObjects(cx,cn,span,ex); // trees and buildings wait until the drag ends
- scene.add(terr);wake3();
+  nt.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x6b5a40,side:THREE.DoubleSide})))}
+ const bot=new THREE.Mesh(new THREE.PlaneGeometry(span,span),wall);bot.rotation.x=Math.PI/2;bot.position.set(cx,base,-cn);nt.add(bot);
+ if(full){yield;yield* addObjects(nt,cx,cn,span,ex); // trees and buildings wait until the drag ends
+  const L=[];nt.traverse(o=>{if(o.isMesh&&o!==top)L.push(o)});let sent=0;
+  for(const o of L){const G=o.geometry;sent+=(o.instanceMatrix?o.instanceMatrix.array.byteLength:0)+(G.userData.sent?0:G.attributes.position.array.byteLength*3);G.userData.sent=true;warm(o);if(sent>1.5e6){sent=0;yield 1}else yield}
+  yield 1}
+ const prev=terr&&terr.userData.span?{cx:terr.userData.cx,cn:terr.userData.cn}:null;
+ if(terr){scene.remove(terr);freeTerr(terr)}
+ terr=nt;terr.userData={cx,cn,span,lo:!!quick,prev};terrTop=top;ok=true;
+ scene.add(terr);wake3()}
+ finally{if(!ok){if(nt.children.length)freeTerr(nt);else if(tex){tex.layerTex&&tex.layerTex.dispose();tex.dispose()}}}
 }
 /* building model library (b/lib.bin, written by hmrip bexport): per model, sections of a colour, int16 vertices (cm/4, three.js axes)
    and uint16 triangles; expanded here to flat-shaded, vertex-coloured geometry shared by every region */
 const BLD_ON=true; // real building models (o/ leaves these buildings out of its boxes)
 let BLIB=null,pBLIB=null,BMAT=null;
-function loadBLib(){if(!pBLIB)pBLIB=Promise.all([fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("b/libtex.jpg",128)]).then(([buf,arr])=>{bldMat().userData.tarr.value=arr;BLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pBLIB}
+function loadBLib(){if(!pBLIB)pBLIB=Promise.all([fetch("b/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("b/libtex.jpg",128)]).then(([buf,arr])=>{bldMat().userData.tarr.value=arr;BLIB=parseBLib(buf);rsBump();prewarm()}).catch(()=>{});return pBLIB}
 /* the game's surface textures: an atlas image (cells of px, 16 to a row, written by hmrip) cut into a texture array, so each
    cell repeats on its own (walls and roofs tile their textures many times) */
 function loadTexArr(src,px,asrc){return Promise.all([loadImg(src),asrc?loadImg(asrc):null]).then(([im,am])=>{const cv=document.createElement("canvas");cv.width=im.width;cv.height=im.height;const c=cv.getContext("2d");c.drawImage(im,0,0);
@@ -1280,7 +1338,7 @@ function bldMat(){if(!BMAT)BMAT=texMat();return BMAT}
 /* everything else the level places, as real models (p/, written by hmrip pexport): trees and bushes with their leaf cut-outs,
    rocks and cliffs, bridges, piers, walls, fences, wrecks. Placements carry a full rotation (foliage and rocks lean). */
 let PLIB=null,pPLIB=null,PMAT=null;
-function loadPLib(){if(!pPLIB)pPLIB=Promise.all([fetch("p/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("p/libtex.jpg",128,"p/libtexa.png")]).then(([buf,arr])=>{propMat().userData.tarr.value=arr;PLIB=parseBLib(buf);rsBump()}).catch(()=>{});return pPLIB}
+function loadPLib(){if(!pPLIB)pPLIB=Promise.all([fetch("p/lib.bin").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}),loadTexArr("p/libtex.jpg",128,"p/libtexa.png")]).then(([buf,arr])=>{propMat().userData.tarr.value=arr;PLIB=parseBLib(buf);rsBump();prewarm()}).catch(()=>{});return pPLIB}
 function propMat(){if(!PMAT)PMAT=texMat();return PMAT} // both sides: roofs and some walls are single-sided in the game
 let BKMAT=null;function bkMat(){if(!BKMAT)BKMAT=texMat();return BKMAT} // own material: these instances carry a damage tint (three r128 does not rebuild a shared program when instance colours appear)
 function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,true);o+=4;const out=[];
@@ -1295,11 +1353,11 @@ function parseBLib(buf){const d=new DataView(buf);let o=0;const n=d.getUint32(o,
   g.computeVertexNormals();g.userData.keep=true;out.push(g)} // unindexed: each face gets its own normal, a crisp faceted look
  return out}
 /* trees, rocks and structures placed in the region (from the game's level file), drawn as simple instanced shapes */
-function addObjects(cx,cn,span,ex){ // objects of every loaded region under the terrain patch, shifted into the current frame
+function* addObjects(nt,cx,cn,span,ex){ // objects of every loaded region under the terrain patch, shifted into the current frame
  for(const [id,R] of RS){if(!R.obj&&!(R.prop&&PLIB))continue;const o=id===MP.rg?{x:0,y:0}:offOf(id);
   if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
-  const par=new THREE.Group();par.position.set(o.x,0,o.y);terr.add(par);addObjectsOf(R.obj||{trees:[],boxes:[]},o.x,o.y,par,cx,cn,span,ex,R)}}
-function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
+  const par=new THREE.Group();par.position.set(o.x,0,o.y);nt.add(par);yield* addObjectsOf(R.obj||{trees:[],boxes:[]},o.x,o.y,par,cx,cn,span,ex,R)}}
+function* addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
  const hAt0=hAt,hL=(x,y)=>hAt0(x+ox,y+oy),own=(x,y)=>inHex(x,y);
  const half=span/2-1,inP=(x,y)=>own(x,y)&&Math.abs(x+ox-cx)<half&&Math.abs(-(y+oy)-cn)<half;
  const dm=new THREE.Object3D(),col=new THREE.Color(),hash=i=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
@@ -1361,17 +1419,17 @@ function addObjectsOf(O,ox,oy,par,cx,cn,span,ex,R){
    if(alongX){dm.translateZ(s*(hy-0.12));dm.scale.set(hx,0.45,0.12)}else{dm.translateX(s*(hx-0.12));dm.scale.set(0.12,0.45,hy)}},
   (i,c)=>c.setHex(0x6f675b));
  if(REAL){const P=R.prop,by=new Map(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(),M=new THREE.Matrix4(),E=new THREE.Matrix4().makeScale(1,ex,1);
-  for(let i=0;i+10<P.length;i+=11){if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i]&0xffff;by.has(k)?by.get(k).push(i):by.set(k,[i])}
+  for(let i=0,c=0;i+10<P.length;i+=11){if(!(++c&4095))yield;if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i]&0xffff;by.has(k)?by.get(k).push(i):by.set(k,[i])}
   for(const [k,L] of by){const g=PLIB[k];if(!g)continue;const m=new THREE.InstancedMesh(g,propMat(),L.length);
    L.forEach((i,j)=>{v.set(P[i+1]/10,P[i+3]/10,P[i+2]/10);q.set(P[i+4]/32767,P[i+5]/32767,P[i+6]/32767,P[i+7]/32767).normalize();sc.set(P[i+8]/1000,P[i+10]/1000,P[i+9]/1000);
     M.compose(v,q,sc).premultiply(E);m.setMatrixAt(j,M)});
-   m.instanceMatrix.needsUpdate=true;par.add(m)}}
+   m.instanceMatrix.needsUpdate=true;par.add(m);yield}}
  // real building models (walls, houses, garrisons, bridges) from the game files, simplified; boxes above cover the rest
  if(R&&R.bld&&BLIB){const P=R.bld,by=new Map();
-  for(let i=0;i+7<P.length;i+=8){if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i];by.has(k)?by.get(k).push(i):by.set(k,[i])}
+  for(let i=0,c=0;i+7<P.length;i+=8){if(!(++c&4095))yield;if(!inP(P[i+1]/10,P[i+2]/10))continue;const k=P[i];by.has(k)?by.get(k).push(i):by.set(k,[i])}
   for(const [k,L] of by){const g=BLIB[k];if(!g)continue;const m=new THREE.InstancedMesh(g,bldMat(),L.length);
    L.forEach((i,j)=>{dm.position.set(P[i+1]/10,P[i+3]/10*ex,P[i+2]/10);dm.rotation.set(0,-P[i+4]/50*rad,0);dm.scale.set(P[i+5]/1000,P[i+7]/1000*ex,P[i+6]/1000);dm.updateMatrix();m.setMatrixAt(j,dm.matrix)});
-   m.instanceMatrix.needsUpdate=true;par.add(m)}}
+   m.instanceMatrix.needsUpdate=true;par.add(m);yield}}
 }
 /* low-poly stand-ins for each kind of artillery piece, in metres, muzzle toward −z */
 const TM={},TL={},keep=o=>{o.userData.keep=true;return o};
