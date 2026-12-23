@@ -153,6 +153,10 @@ body:not(.bkopen) .out>.bk{display:none}
 .bksel{background:#00000035;border:1px solid #ffd34d80;border-radius:8px;padding:8px 10px;font-size:14px;display:grid;gap:8px}
 .bksel .row3{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tools button.nm[aria-pressed=true]{background:#3d6b8f}
+.inbox{flex:0 1 460px;order:-1;margin-right:max(0px,calc(100% - 460px));background:#101a26f2;color:#eef3f9;border-radius:8px;padding:10px 12px;font-size:14px}
+.inbox[hidden]{display:none}.inbox p{margin:0 0 8px}.inbox p:last-child{margin:8px 0 0}.inbox p:empty{display:none}
+.inbox select{width:auto;flex:0 1 auto;background:#2a3644;color:#eef3f9;border-color:transparent;min-height:36px;padding:0 6px}
+.inrow{display:flex;gap:6px;flex-wrap:wrap}.inbox .inrow button{background:#2a3644}.inbox .inrow button[aria-pressed=true]{background:#3d6b8f}.inbox .inrow button:disabled{opacity:.45}
 .how#help{position:fixed;inset:4vh max(4vw,16px);z-index:30;overflow:auto;max-width:1100px;margin:0 auto;background:#eef2f7f5;color:#0f1823;box-shadow:0 10px 40px #000a}
 .how .hx{position:absolute;right:16px;top:16px;color:#0f1823;border-color:#0f1823}
 .keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;font-size:15px}
@@ -260,6 +264,13 @@ body:not(.bkopen) .out>.bk{display:none}
 <button type="button" class="cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
 <button type="button" class="nm" id="mdBtn" aria-pressed="false" title="Map style: the game's map, the community TSE map mod, or the Knights Map Mod of Science (D cycles)"><span id="mdLab">Map: Game</span><kbd>D</kbd></button>
 <button type="button" class="nm" id="grBtn" aria-pressed="true" title="Map grid: the game's squares in a keypad and each keypad square in a keypad again (K)">Grid<kbd>K</kbd></button>
+<button type="button" class="nm" id="inBtn" aria-pressed="false" aria-expanded="false" aria-controls="inBox" title="Add enemy buildings from a screenshot of the in-game map (P, or paste with Ctrl+V)">Intel<kbd>P</kbd></button>
+<div class="inbox" id="inBox" role="group" aria-label="Intel from a screenshot" hidden>
+<p><b>Intel from a screenshot.</b> Open the map in the game, take a screenshot and press <kbd>Ctrl</kbd>+<kbd>V</kbd> here, or drop or choose the file. Zoom in for better accuracy. The picture never leaves your computer.</p>
+<div class="inrow"><button type="button" id="inPick">Choose file</button><input type="file" id="inFile" accept="image/*" hidden>
+<select id="inSide" aria-label="Buildings to show"><option value="w">Warden buildings</option><option value="c">Colonial buildings</option><option value="b">Both sides</option></select>
+<button type="button" id="inPic" aria-pressed="false" disabled>Show picture</button><button type="button" id="inClr" disabled>Clear</button></div>
+<p id="inMsg" role="status"></p></div>
 <span class="hintmap" id="hintMap">Click where your gun is.</span>
 <button type="button" class="g" id="tG" aria-pressed="false" title="Move gun (G)">Gun<kbd>G</kbd></button>
 <button type="button" class="i" id="tI" aria-pressed="false" title="Mark impact (I)">Impact<kbd>I</kbd></button>
@@ -303,7 +314,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <section class="band how" id="help" hidden>
 <button type="button" class="mini hx" id="helpX">Close</button>
 <h2>Shortcuts</h2>
-<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
+<div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>V</kbd> intel from a map screenshot</span><span><kbd>C</kbd> coastal guns</span><span><kbd>H</kbd> height effect</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
 <p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
 <h2>How the solution is worked out</h2>
 <div class="cols">
@@ -927,6 +938,57 @@ function drawGrid(hexPath){
   const lab=g.text,[hx,hy]=w2s(HOV.x,HOV.y);mx.font="700 13px \"Barlow Condensed\",sans-serif";const tw=mx.measureText(lab).width;
   mx.fillStyle="#101a26e0";mx.fillRect(hx+14,hy+10,tw+10,18);mx.fillStyle="#ffd34d";mx.textAlign="left";mx.fillText(lab,hx+19,hy+23)}
  mx.restore()}
+/* intel: buildings read off a screenshot of the in-game map (intel.js, in workers). Points are world metres (hexC frame), so
+   they stay put when the gun's region changes */
+let INT={w:[],c:[]},INPIC=null,inSide="w",inPicOn=false,inBusy=false;
+try{const v=JSON.parse(localStorage.getItem("fhIntel"));if(v&&Array.isArray(v.w)&&Array.isArray(v.c))INT=v;const q=localStorage.getItem("fhIntelSide");if("wcb".includes(q||"-"))inSide=q}catch(e){}
+const inShown=()=>inSide==="b"?["w","c"]:[inSide];
+function inDraw(){const o=hexC(MP.rg);
+ if(INPIC&&inPicOn){const p=INPIC,w=p.bmp.width/p.s,h=p.bmp.height/p.s,[x,y]=w2s(p.cx-w/2-o.x,p.cy-h/2-o.y);mx.globalAlpha=0.6;mx.drawImage(p.bmp,x,y,w/PX*view.z,h/PX*view.z);mx.globalAlpha=1}
+ const r=Math.max(2,Math.min(7,3.5/PX*view.z));
+ for(const s of inShown()){const P=INT[s];mx.beginPath();for(let i=0;i<P.length;i+=2){const [x,y]=w2s(P[i]-o.x,P[i+1]-o.y);if(x<-9||y<-9||x>MW+9||y>MH+9)continue;mx.moveTo(x+r,y);mx.arc(x,y,r,0,7)}
+  mx.fillStyle=s==="w"?"#2f7fc4":"#4f8a3f";mx.strokeStyle="#fff";mx.lineWidth=r>3?2.5:1.5;mx.stroke();mx.fill()}}
+function inSnap(p){ // a click on a building aims at its middle
+ const o=hexC(MP.rg),lim=11/view.z*PX;let bd=lim,b=null;for(const s of inShown()){const P=INT[s];for(let i=0;i<P.length;i+=2){const x=P[i]-o.x,y=P[i+1]-o.y,d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;b={x,y}}}}
+ return b||p}
+function inUI(m){if(m!==undefined)$("inMsg").textContent=m;$("inClr").disabled=!INT.w.length&&!INT.c.length&&!INPIC;$("inPic").disabled=!INPIC;$("inPic").setAttribute("aria-pressed",inPicOn);$("inSide").value=inSide}
+function inOpen(on){$("inBox").hidden=!on;$("inBtn").setAttribute("aria-pressed",on);$("inBtn").setAttribute("aria-expanded",on)}
+function inSave(){try{localStorage.setItem("fhIntel",JSON.stringify(INT))}catch(e){}}
+const inWork=(msg,tr,prog)=>new Promise((ok,no)=>{const w=new Worker("intel.js?v=1");w.onerror=()=>{w.terminate();no(Error("worker"))};
+ w.onmessage=e=>{const d=e.data;if(d.k==="prog"){prog&&prog(d.p);return}w.terminate();d.k==="fail"?no(Error(d.why)):ok(d)};w.postMessage(msg,tr)});
+async function inImport(blob){if(inBusy)return;if(mode!=="map")setMode("map");if(view3)setView(false);
+ inOpen(true);inBusy=true;inUI("Reading the picture…");
+ try{const bmp=await createImageBitmap(blob).catch(()=>{throw Error("pic")});if(bmp.width<300||bmp.height<200)throw Error("small");
+  const all=REGIONS.map(r=>({id:r.id,...hexC(r.id)})),me=hexC(MP.rg),near=all.filter(r=>Math.hypot(r.x-me.x,r.y-me.y)<HEXH*1.3);
+  // a wrong place is worse than none: the quick search nearby must be beyond doubt, else the whole world is compared
+  const sure=r=>r.score>=0.1&&r.mid1>r.second*2.5,good=r=>r.score>=0.06&&r.mid1>r.second*2.5; // measured: wrong places reach 0.03, right ones 0.05–0.53
+  const tryAll=async(regions,label,ok)=>{const P=[0,0,0];const R=await Promise.all(["m","mt","mk"].map(async(dir,i)=>{const b=await createImageBitmap(bmp); // one worker per map style: players use the game's map or a map mod
+     return inWork({bmp:b,dir,regions},[b],p=>{P[i]=p;$("inMsg").textContent=label+" "+Math.round(Math.min(...P)*100)+"%"}).catch(()=>null)}));
+   if(R.every(r=>!r))throw Error("load");
+   return R.filter(r=>r&&ok(r)).sort((a,b)=>b.score-a.score)[0]};
+  const hit=await tryAll(near,"Finding the place near "+regionName(MP.rg)+"…",sure)||await tryAll(all,"Not near here, searching the whole world…",good);
+  if(!hit)throw Error("nomatch");
+  const sw=screen.width,sh=screen.height,full=Math.abs(bmp.width/bmp.height/(sw/sh)-1)<0.02,uiH=full?bmp.height:Math.max(bmp.height,sh*(devicePixelRatio||1)); // a cut-out: icons are as big as on the whole screen
+  const b2=await createImageBitmap(bmp),ic=await inWork({icons:1,bmp:b2,uiH},[b2]);
+  const hw=bmp.width/2/hit.s,hh=bmp.height/2/hit.s,cnt={};
+  for(const s of ["w","c"]){const keep=[],P=INT[s];for(let i=0;i<P.length;i+=2)if(Math.abs(P[i]-hit.cx)>hw||Math.abs(P[i+1]-hit.cy)>hh)keep.push(P[i],P[i+1]); // newer intel replaces what it covers
+   const N=ic[s],add=[];for(let i=0;i<N.length;i+=2){const x=hit.cx+N[i]/hit.s,y=hit.cy+N[i+1]/hit.s;if(hexIdAt(x-me.x,y-me.y))add.push(Math.round(x*10)/10,Math.round(y*10)/10)}
+   cnt[s]=add.length/2;INT[s]=keep.concat(add)}
+  INPIC={bmp,s:hit.s,cx:hit.cx,cy:hit.cy};inSave();
+  const at=hexIdAt(hit.cx-me.x,hit.cy-me.y),o=hexC(MP.rg);
+  view.z=Math.min(4,Math.max(0.3,Math.min(MW/(2*hw/PX),MH/(2*hh/PX))));view.x=MW/2-((hit.cx-o.x+HEXW/2)/PX)*view.z;view.y=MH/2-((hit.cy-o.y+HEXH/2)/PX)*view.z;
+  inUI(`Placed at ${at?regionName(at):"the map's edge"}: ${cnt.w} Warden and ${cnt.c} Colonial marks. 1 screenshot pixel = ${(1/hit.s).toFixed(1)} m. Click a mark to aim at it.`);
+ }catch(e){inUI({pic:"That file isn't a picture.",small:"The picture is too small to place.",load:"Couldn't load the maps to compare with. Check your connection and try again.",
+   nomatch:"Couldn't find this place on the map. Use a screenshot of the in-game map with more roads or coast in view, and pick the region first."}[e.message]||"Something went wrong while reading the picture.")}
+ inBusy=false;draw()}
+$("inBtn").addEventListener("click",()=>inOpen($("inBox").hidden));$("inPick").addEventListener("click",()=>$("inFile").click());
+$("inFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)inImport(f)});
+$("inSide").addEventListener("change",e=>{inSide=e.target.value;try{localStorage.setItem("fhIntelSide",inSide)}catch(_){}draw()});
+$("inPic").addEventListener("click",()=>{inPicOn=!inPicOn;inUI();draw()});
+$("inClr").addEventListener("click",()=>{INT={w:[],c:[]};INPIC=null;inPicOn=false;inSave();inUI("");draw()});inUI();
+document.addEventListener("paste",e=>{const f=[...(e.clipboardData?e.clipboardData.files:[])].find(f=>f.type.startsWith("image/"));if(f){e.preventDefault();inImport(f)}});
+document.addEventListener("dragover",e=>{if([...e.dataTransfer.types].includes("Files"))e.preventDefault()});
+document.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f){e.preventDefault();inImport(f)}});
 function draw(){
  if(!MW||mode!=="map")return;
  mx.clearRect(0,0,MW,MH);
@@ -942,6 +1004,7 @@ function draw(){
   hexPath(o.x,o.y);if(!(Rg&&Rg.cutS)){mx.fillStyle="#2a3644";mx.fill()}else if(r.id!==MP.rg){mx.fillStyle="#0d152022";mx.fill()}mx.strokeStyle=r.id===MP.rg?"#ffd34d":"#0d1520";mx.lineWidth=r.id===MP.rg?2:1.5;mx.stroke();
   if(r.id!==MP.rg)labels.push([r.name,...w2s(o.x,o.y)])}
  drawGrid(hexPath);
+ inDraw();
  mx.font="700 16px \"Barlow Condensed\",sans-serif";mx.textAlign="center";
  for(const [n,lx,ly] of labels){mx.lineWidth=4;mx.strokeStyle="#0d1520c0";mx.strokeText(n,lx,ly);mx.fillStyle="#eef3f9";mx.fillText(n,lx,ly)}mx.textAlign="left";
  drawNames();const pz=view.z/PX,w=wpn();bkDraw(pz);
@@ -1051,7 +1114,7 @@ mc.addEventListener("pointerup",e=>{
   if(MP.tool==="i")markImpact(p);
   else if(MP.tool==="b"){bkPlace(p);drag=null;return}
   else if(MP.tool==="g"||!MP.g)MP.g=p;
-  else MP.t=p;
+  else MP.t=inSnap(p);
   if(MP.tool!=="i")setTool(""); // impact tool stays on so every shell of a volley can be marked
   show()}
  else if(drag&&drag.what){gunDrag=false;isDragging=false;show()} // final recompute (range envelope) after dragging a marker
@@ -1566,12 +1629,12 @@ const help=on=>{$("help").hidden=!on};$("helpBtn").addEventListener("click",()=>
 document.addEventListener("keydown",e=>{
  const tg=e.target,typing=tg&&(/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)&&tg.type!=="checkbox"||tg.isContentEditable);
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key==="Escape"){if(!$("help").hidden)help(false);else if(BKSEL){BKSEL=null;bkPanel();draw();bk3D()}else setTool("");if(typing)tg.blur();return}
+ if(e.key==="Escape"){if(!$("help").hidden)help(false);else if(!$("inBox").hidden)inOpen(false);else if(BKSEL){BKSEL=null;bkPanel();draw();bk3D()}else setTool("");if(typing)tg.blur();return}
  if(typing)return;const k=e.key.length===1?e.key.toLowerCase():e.key;
  const wl=v=>{$("ws").value=v;show()},wd=d=>{$("wd").value=((Math.round(num("wd"))+d)%360+360)%360;show()};
  const wpStep=d=>{const s=$("wp"),n=s.options.length;s.selectedIndex=(s.selectedIndex+d+n)%n;s.dispatchEvent(new Event("change",{bubbles:true}))};
  const act={m:()=>setView(!view3),Tab:togglePanel,g:()=>setTool(MP.tool==="g"?"":"g"),i:()=>setTool(MP.tool==="i"?"":"i"),r:()=>setTool(MP.tool==="r"?"":"r"),
-  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
+  b:()=>{if(bkOpen&&MP.tool==="b")setBk(false);else setTool("b")},n:()=>setNames(!namesOn),d:()=>DET_ON&&nextMap(),k:()=>setGrid(!gridOn),p:()=>inOpen($("inBox").hidden),c:()=>setCG(!cgOn),h:()=>setHE(!heOn),
   f:()=>{if(!view3&&mode==="map")setView(true);fire()},q:()=>wpStep(-1),e:()=>wpStep(1),"?":()=>help($("help").hidden),
   ArrowLeft:()=>wd(e.shiftKey?-1:-5),ArrowRight:()=>wd(e.shiftKey?1:5),Delete:()=>BKSEL&&bkDelete([BKSEL]),"[":()=>bkTurn(-15),"]":()=>bkTurn(15),"{":()=>bkTurn(-1),"}":()=>bkTurn(1),Backspace:()=>BKSEL&&bkDelete([BKSEL])};
  if(/^[0-3]$/.test(k))act.w0=()=>wl([3,8.3,16.7,25][+k]);const fn=/^[0-3]$/.test(k)?act.w0:act[k]; // 0-3: wind sock positions
