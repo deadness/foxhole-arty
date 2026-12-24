@@ -172,7 +172,7 @@ body:not(.bkopen) .out>.bk{display:none}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
 @media(max-width:600px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res button{grid-column:1/-1}}
 .logrow{display:flex;gap:8px;width:100%}
-.trend{margin-top:10px;display:grid;gap:6px}.trend .tl{font-size:13px;color:#d5dfea}.trend .hint{margin:0}.trend .tv{display:flex;align-items:center;justify-content:space-between;gap:10px}.trend .tv input{width:90px}.sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}.sw.rise{background:#ffb02e}.sw.fall{background:#4cc9e8}
+.trend{margin-top:10px;display:grid;gap:6px}.trend .tl{font-size:13px;color:#d5dfea}.trend .hint{margin:0}.trend .tv{display:flex;align-items:center;justify-content:space-between;gap:10px}.trend .tv input{width:90px}.sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}.sw.rise{background:#ffb02e}.sw.fall{background:#4cc9e8}.sw.core{background:#4dea96}
 .windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000;cursor:zoom-in}
 .vbox{position:fixed;inset:0;z-index:40;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:zoom-out}
 .vbox video{width:min(92vw,calc(84vh*16/9));height:auto;border-radius:8px;box-shadow:0 10px 40px #000a}.vbox p{color:#cfd8e3;font-size:14px;margin:0}
@@ -278,7 +278,7 @@ const MOBQ=matchMedia("(max-width:760px),(pointer:coarse) and (max-height:520px)
 <div class="trend"><div class="tl">If the wind changes <span id="wvHint"></span></div>
 <div class="seg" role="group" aria-label="Wind trend" id="wtSeg"><button type="button" data-wt="off">Off</button><button type="button" data-wt="fall" title="The wind is dying down: shade only the upwind side">Falling</button><button type="button" data-wt="both" title="Not sure: shade both sides">Either</button><button type="button" data-wt="rise" title="The wind is picking up: shade only the downwind side">Rising</button></div>
 <label class="tv">Change to allow for (km/h)<input type="number" id="wv" min="0.5" max="22" step="0.5" inputmode="decimal"></label>
-<p class="hint"><i class="sw rise"></i>stronger wind carries the salvo this way · <i class="sw fall"></i>weaker wind leaves it this way. The aim itself is not changed.</p></div>
+<p class="hint"><i class="sw rise"></i>stronger wind carries the salvo this way · <i class="sw fall"></i>weaker wind leaves it this way · <i class="sw core"></i>inside the spread whatever the wind does within this change; rockets still land at random in it. The aim itself is not changed.</p></div>
 <details class="windref"><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" loop muted playsinline preload="none" aria-label="Flags at wind levels 1 to 5" title="Click to enlarge"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
 <p class="hint" id="wsHint">The game's wind runs 3–25 km/h. The wind sock has four positions (0: 3, 1: 8.3, 2: 16.7, 3: 25 km/h) and sits between them for speeds in between. Flag levels 1–5 are a rough community reading: the 3–25 km/h range in five equal bands, each button setting its band's middle (5.2, 9.6, 14, 18.4, 22.8). Direction is where flags and the sock point.</p>
 <div class="cal" id="cal" data-m="map"></div>
@@ -611,6 +611,20 @@ function trendShift(){
  if(windTrend==="off"||mode!=="map"||!S||!(S.d>0)||S.w.c==="Intelligence")return null;
  const v=Math.max(0,Math.min(25,num("ws"))),dv=Math.max(0,Math.min(22,num("wv"))),k=num("wk")/3.6*flightTime(S.d,S.dh,S.tn),dir=pos(1,num("wd"));
  return {rise:windTrend==="fall"?0:k*(Math.min(25,v+dv)-v),fall:windTrend==="rise"?0:k*(v-Math.min(v,Math.max(3,v-dv))),x:dir.e,y:-dir.n};
+}
+/* the ground inside the spread circle at both ends of the wind change (and so at every speed between): a lens centred between the two circles.
+   Metres: half = half the distance between the circles, mid = its centre downwind of the target, along/across = its size; null when the circles don't meet */
+function trendCore(t){if(!t||!(S.disp>0)||t.rise+t.fall<0.5)return null;
+ const r=S.disp,half=(t.rise+t.fall)/2;return half<r?{r,half,mid:(t.rise-t.fall)/2,along:2*(r-half),across:2*Math.sqrt(r*r-half*half)}:null}
+function coreDraw(tx,ty,pz){
+ const t=trendShift(),c=trendCore(t);if(!c)return;const a=Math.atan2(t.y,t.x),r=c.r*pz,h=c.half*pz,q=Math.acos(c.half/c.r);
+ mx.save();mx.translate(tx,ty);mx.rotate(a);mx.translate(c.mid*pz,0);
+ mx.beginPath();mx.arc(-h,0,r,-q,q);mx.arc(h,0,r,Math.PI-q,Math.PI+q);mx.closePath();
+ mx.fillStyle="#35d07f4d";mx.fill();mx.strokeStyle="#0d3b22";mx.lineWidth=4;mx.stroke();mx.strokeStyle="#4dea96";mx.lineWidth=2;mx.stroke();mx.restore();
+ if(r>26){let n={x:-Math.sin(a),y:Math.cos(a)};if(n.y<-1e-9)n={x:-n.x,y:-n.y}; // label on the lower tip, away from the wind labels
+  const lab=`always in spread: ${Math.round(c.along)} × ${Math.round(c.across)} m`;mx.font="700 14px \"Barlow Condensed\",sans-serif";
+  const w=mx.measureText(lab).width+8,e=c.across/2*pz+8,cx=tx+Math.cos(a)*c.mid*pz+n.x*(e+w/2),cy=ty+Math.sin(a)*c.mid*pz+n.y*(e+9);
+  mx.fillStyle="#101a26d9";mx.fillRect(cx-w/2,cy-9,w,18);mx.fillStyle="#4dea96";mx.fillText(lab,cx-w/2+4,cy+5)}
 }
 function trendDraw(tx,ty,pz){
  const t=trendShift();if(!t)return;const r=Math.max(S.disp||0,4)*pz,a=Math.atan2(t.y,t.x);
@@ -1240,7 +1254,7 @@ function draw(){ddirty=false;drawN++;
      mx.fillStyle="#101a26d9";mx.fillRect(lx-3,ly-13,tw+8,18);mx.fillStyle="#ffb3a6";mx.fillText(lab,lx+1,ly+1)}}
    mx.strokeStyle="#b8291a";mx.lineWidth=2.5;mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(tx,ty);mx.stroke();
    if(S&&S.drift>=0.5){const [ax,ay]=w2s(S.A.e,-S.A.n);mx.strokeStyle="#2b4c7e";mx.setLineDash([4,4]);mx.beginPath();mx.moveTo(gx,gy);mx.lineTo(ax,ay);mx.lineTo(tx,ty);mx.stroke();mx.setLineDash([]);circle(ax,ay,6);mx.stroke()}
-   drawTarget(tx,ty)}
+   coreDraw(tx,ty,pz);drawTarget(tx,ty)}
   mx.fillStyle="#2b4c7e";mx.strokeStyle="#fff";mx.lineWidth=2;mx.beginPath();mx.rect(gx-8,gy-8,16,16);mx.fill();mx.stroke();
  }
  else if(MP.t)drawTarget(...w2s(MP.t.x,MP.t.y)); // gun spots: the target may come first

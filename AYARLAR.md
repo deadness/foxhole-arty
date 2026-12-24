@@ -49,6 +49,7 @@ Rüzgar: en uzak menzilde, rüzgar seviyesi başına sapma (m). Yakın atışta 
 | 2026-12-21 | Skycaller rüzgar 18 (sahada elle 24 yazılmıştı) → 11 m | İki silah, aynı hedef, 3. seviye rüzgar 282° yönüne. Gerçek sapma tahminin %44'ü kadar: 1. atış 57 m yerine 36 m, 2. atış 58 m yerine 16 m. En iyi uyum 10,6 m. |
 | 2026-12-21 | **Rüzgar modeli değişti:** silah başına "seviye başına sapma" yerine oyunun formülü. Kayma = rüzgar çarpanı × rüzgar hızı (m/s) × uçuş süresi, rüzgar yönünde; uçuş süresi mesafe, yükseklik farkı ve mermi açısından. Rüzgar km/h girilir (oyunda 3–25; tulum 0/1/2/3 = 3/8,3/16,7/25 km/h). Çarpan varsayılanı 1,35 (oyunun varsayılanı). Eski kayıtlı seviye 0–5 bir kez ×5 ile km/h'ye çevrildi, ölçülmüş düşüşler sıfırlandı. | Arkadaşın oyun dosyalarından çıkardığı rapor (WindFactor 1,35, rüzgar 3–25 km/h, tulum 4 kademe). Tulum kademeleri ve metinler pak'ta doğrulandı; formül exe'den, doğrulanmadı. 21 Aralık ölçümü (ortalama ~26 m kayma, 280 m) bu formülle ~9 km/h rüzgara denk geliyor. |
 | 2026-12-24 | Rüzgar değişim alanı eklendi (artarsa turuncu, azalırsa mavi; varsayılan ±4 km/h). Azimut ve mesafe hesabı değişmedi. | Rüzgarın hızı yönü değişmeden yavaşça artıp azalıyor. ±4 km/h bir varsayım, ölçüm değil. |
+| 2026-12-24 | Yeşil alan eklendi: rüzgar seçilen değişimin neresinde olursa olsun saçılma dairesinin içinde kalan yer. | Kesişim, roketlerin düşebileceği alanı gösterir, isabet garantisi değildir. |
 
 ## Saha notları
 
