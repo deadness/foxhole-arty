@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Foxhole 3D Artillery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow:wght@400;600&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
@@ -164,6 +164,7 @@ body:not(.bkopen) .out>.bk{display:none}
 .inrow{display:flex;gap:6px;flex-wrap:wrap}.inbox .inrow button{background:#2a3644}.inbox .inrow button[aria-pressed=true]{background:#3d6b8f}.inbox .inrow button:disabled{opacity:.45}
 .how#help{position:fixed;inset:4vh max(4vw,16px);z-index:30;overflow:auto;max-width:1100px;margin:0 auto;background:#eef2f7f5;color:#0f1823;box-shadow:0 10px 40px #000a}
 .how .hx{position:absolute;right:16px;top:16px;color:#0f1823;border-color:#0f1823}
+.how .hint{color:#34414f}@media(hover:none){#help>h2:first-of-type,#help .keys{display:none}}
 .keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;font-size:15px}
 .tag.rs{background:#0f1823c8;font-weight:500;font-size:12px;padding:1px 6px 1px 3px;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px}.tag.rs img{width:18px;height:18px}.tag.nm{background:#0f1823b0;font-weight:500;font-size:12px;transform:translate(-50%,-50%)}.tag.nm.tw{background:#3a2f1ec8;font-weight:700;font-size:13px}
 @media(max-width:900px){#f.panel{width:min(330px,88vw)}.out{left:0}body:not(.nopanel) .out::before{content:"";position:absolute;inset:0;background:#0006;z-index:7}.out>.res .big{font-size:34px}}
@@ -174,9 +175,44 @@ body:not(.bkopen) .out>.bk{display:none}
 .windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000;cursor:zoom-in}
 .vbox{position:fixed;inset:0;z-index:40;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:zoom-out}
 .vbox video{width:min(92vw,calc(84vh*16/9));height:auto;border-radius:8px;box-shadow:0 10px 40px #000a}.vbox p{color:#cfd8e3;font-size:14px;margin:0}
+/* phones (body.mob, set by the script): solution strip on top, thumb-size tools below, the settings in a drawer, no second small view */
+.mobonly{display:none}
+@media(hover:none){kbd{display:none}}
+html{overscroll-behavior:none}
+body.mob{touch-action:manipulation;-webkit-tap-highlight-color:transparent;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+body.mob .mobonly{display:revert}body.mob .deskonly{display:none}body.mob.aimed .tools .hintmap{display:none}
+body.mob .out{left:0;--rp:0px}
+body.mob #f.panel{width:min(360px,90vw);z-index:12;padding:calc(12px + var(--st)) 16px 0 calc(16px + var(--sl))}
+body.mob:not(.nopanel) .out::before{content:"";position:absolute;inset:0;background:#0008;z-index:11}
+.pdone{position:sticky;bottom:0;margin:10px -16px 0;padding:10px 16px calc(10px + var(--sb,0px));background:var(--pan);border-top:1px solid #ffffff2e}.pdone button{width:100%;min-height:48px;background:var(--pin);color:var(--pan);border-color:var(--pin)}
+body.mob .out>.fig.mini{display:none}
+body.mob .out>.res{top:0;left:0;right:0;width:auto;min-width:0;padding:calc(6px + var(--st)) calc(12px + var(--sr)) 6px calc(12px + var(--sl));gap:0 16px;background:#101a26f2}
+body.mob .out>.res .lab{font-size:12px;line-height:1.3}body.mob .out>.res .big{font-size:34px}body.mob .out>.res>button{min-height:44px}
+body.mob #oSub{display:none;min-height:0}body.mob .res.more #oSub{display:block}body.mob #oSt{min-height:0}body.mob #oSt:empty{display:none}
+body.mob .out>.res>#mSet{display:block;flex:1 1 100%;margin:4px 0 2px;min-height:40px;padding:4px 10px;text-align:left;font-size:14px;line-height:1.3;background:#2a3644;border-color:transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.mob .viewbar{top:calc(var(--rh,120px) + 8px);left:calc(8px + var(--sl))}body.mob .viewbar button{min-height:44px;min-width:44px}
+body.mob .goto{top:calc(var(--rh,120px) + 8px);left:calc(164px + var(--sl));right:calc(8px + var(--sr));max-width:320px;padding:2px;flex-wrap:nowrap}
+body.mob .goto input{width:auto;flex:1 1 90px;min-height:40px;font-size:16px}body.mob .goto select{flex:1 1 70px;min-height:40px;font-size:16px}body.mob .goto button{min-height:40px;min-width:40px}
+body.mob .goto p{position:absolute;top:100%;left:0;margin:4px 0 0;padding:2px 8px;background:#101a26d9;border-radius:6px}
+body.mob .readout{top:auto;bottom:100%;left:0;position:static;order:0;flex:0 1 auto;font-size:13px}body.mob .readout:empty{display:none}
+body.mob .out>.fig .tools{left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));gap:6px}
+body.mob .tools button{flex:1 1 auto;min-height:46px;padding:0 8px;order:3}
+body.mob .tools button.xt{display:none;order:1;flex:1 1 30%}body.mob.tmore .tools button.xt{display:block}
+body.mob .hintmap{order:2;flex:1 1 100%;padding:6px 10px;text-align:center}body.mob .inbox{order:0;flex:1 1 100%;margin:0;max-height:50vh;overflow:auto}
+body.mob #zi,body.mob #zo{display:none}
+body.mob .out>.bk{top:auto;left:0;width:auto;height:45%;box-shadow:0 -6px 24px #0008;padding-bottom:calc(16px + var(--sb))}
+body.mob.bkopen .out>.fig .tools{bottom:calc(45% + 8px)}
+body.mob .how#help{inset:calc(8px + var(--st)) 8px calc(8px + var(--sb))}
+@media(orientation:landscape){ /* the strip becomes a box in the corner, so the map keeps its height */
+ body.mob .out>.res{left:auto;top:0;width:min(350px,46vw);border-radius:0 0 0 8px}
+ body.mob .viewbar{top:calc(8px + var(--st))}body.mob .goto{top:calc(60px + var(--st));left:calc(8px + var(--sl));right:auto;max-width:280px}
+ body.mob .out>.res{gap:0 12px}body.mob .out>.res .big{font-size:28px}body.mob .out>.res>button{padding:0 10px}body.mob .tools button{flex:0 1 auto;padding:0 12px}body.mob .tools button.xt{flex:0 1 auto}body.mob .hintmap{flex:0 1 auto}
+ body.mob .out>.bk{top:0;left:auto;height:auto;width:46vw}body.mob.bkopen .out{--rp:46vw}body.mob.bkopen .out>.fig .tools{bottom:calc(8px + var(--sb));right:calc(46vw + 8px)}}
 </style>
 </head>
 <body>
+<script>/* before the first paint: phone layout or not */
+const MOBQ=matchMedia("(max-width:760px),(pointer:coarse) and (max-height:520px)");document.body.classList.toggle("mob",MOBQ.matches);if(MOBQ.matches)document.body.classList.add("nopanel");</script>
 
 <main class="wrap">
 <form class="panel" id="f" autocomplete="off">
@@ -238,7 +274,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <div class="seg" role="group" aria-label="Flag flutter" style="margin-top:6px">
 <button type="button" data-ws="5.2" title="Slow flutter, flag barely moving: 3–7.4 km/h, sets the middle 5.2">Flag 1</button><button type="button" data-ws="9.6" title="Gentle flutter: 7.4–11.8 km/h, sets the middle 9.6">2</button><button type="button" data-ws="14" title="Steady flutter: 11.8–16.2 km/h, sets the middle 14">3</button><button type="button" data-ws="18.4" title="Fast flutter, flag snapping: 16.2–20.6 km/h, sets the middle 18.4">4</button><button type="button" data-ws="22.8" title="Violent flutter, flag straining: 20.6–25 km/h, sets the middle 22.8">5</button>
 </div>
-<details class="windref" open><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" autoplay loop muted playsinline preload="metadata" aria-label="Flags at wind levels 1 to 5" title="Click to enlarge"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
+<details class="windref"><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" loop muted playsinline preload="none" aria-label="Flags at wind levels 1 to 5" title="Click to enlarge"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
 <p class="hint" id="wsHint">The game's wind runs 3–25 km/h. The wind sock has four positions (0: 3, 1: 8.3, 2: 16.7, 3: 25 km/h) and sits between them for speeds in between. Flag levels 1–5 are a rough community reading: the 3–25 km/h range in five equal bands, each button setting its band's middle (5.2, 9.6, 14, 18.4, 22.8). Direction is where flags and the sock point.</p>
 <div class="cal" id="cal" data-m="map"></div>
 </fieldset>
@@ -248,15 +284,17 @@ body:not(.bkopen) .out>.bk{display:none}
 <label>Assumed shell angle (°)<input type="number" id="an" min="15" max="80" step="1"></label>
 <p class="hint">Shells fly a real arc: firing downhill carries them past the dialled distance (even past max range), uphill falls short. The exact launch angle isn't published; 45° is the default, refine it with impact marks.</p>
 </fieldset>
+<div class="pdone mobonly"><button type="button" id="pDone">Show map</button></div>
 </form>
 
 <section class="out" aria-live="polite">
-<div class="viewbar"><button type="button" id="pBtn" title="Show or hide the side panel (Tab)" aria-label="Toggle panel">☰<kbd>Tab</kbd></button><button type="button" id="v2" aria-pressed="true">2D map<kbd>M</kbd></button><button type="button" id="v3" aria-pressed="false">3D<kbd>M</kbd></button></div>
+<div class="viewbar"><button type="button" id="pBtn" title="Show or hide the side panel (Tab)" aria-label="Toggle panel">☰<kbd>Tab</kbd></button><button type="button" id="v2" aria-pressed="true">2D<span class="deskonly">&nbsp;map</span><kbd>M</kbd></button><button type="button" id="v3" aria-pressed="false">3D<kbd>M</kbd></button></div>
 <div class="res">
 <div><div class="lab">Azimuth</div><div class="big" id="oAz">–</div></div>
 <div><div class="lab">Distance</div><div class="big" id="oR">–</div></div>
 <div><div class="lab" id="oDl">Dispersion</div><div class="big" id="oD">–</div></div>
 <button type="button" id="cp">Copy</button>
+<button type="button" class="mobonly" id="mSet" aria-label="Weapon and wind settings"></button>
 <div class="sub" id="oSub"></div>
 <div class="sub" id="oSt"></div>
 </div>
@@ -270,12 +308,12 @@ body:not(.bkopen) .out>.bk{display:none}
 <p id="gtMsg" role="status"></p></div>
 <div class="msg" id="mmsg">Loading map…</div>
 <div class="tools">
-<button type="button" class="nm" id="nmBtn" aria-pressed="true" title="Town and area names (N)">Names<kbd>N</kbd></button>
-<button type="button" class="cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
-<button type="button" class="nm" id="mdBtn" aria-pressed="false" title="Map style: the game's map, the community TSE map mod, or the Knights Map Mod of Science (D cycles)"><span id="mdLab">Map: Game</span><kbd>D</kbd></button>
-<button type="button" class="nm" id="grBtn" aria-pressed="true" title="Map grid: the game's squares in a keypad and each keypad square in a keypad again (K)">Grid<kbd>K</kbd></button>
-<button type="button" class="nm" id="rsBtn" aria-pressed="true" title="Resource fields, mines and oil rigs of the current war (O)">Resources<kbd>O</kbd></button>
-<button type="button" class="nm" id="inBtn" aria-pressed="false" aria-expanded="false" aria-controls="inBox" title="Add enemy buildings from a screenshot of the in-game map (P, or paste with Ctrl+V)">Intel<kbd>P</kbd></button>
+<button type="button" class="xt nm" id="nmBtn" aria-pressed="true" title="Town and area names (N)">Names<kbd>N</kbd></button>
+<button type="button" class="xt cg" id="cgBtn" aria-pressed="false" title="Coastal guns (C)">Coastal<kbd>C</kbd></button>
+<button type="button" class="xt nm" id="mdBtn" aria-pressed="false" title="Map style: the game's map, the community TSE map mod, or the Knights Map Mod of Science (D cycles)"><span id="mdLab">Map: Game</span><kbd>D</kbd></button>
+<button type="button" class="xt nm" id="grBtn" aria-pressed="true" title="Map grid: the game's squares in a keypad and each keypad square in a keypad again (K)">Grid<kbd>K</kbd></button>
+<button type="button" class="xt nm" id="rsBtn" aria-pressed="true" title="Resource fields, mines and oil rigs of the current war (O)">Resources<kbd>O</kbd></button>
+<button type="button" class="xt nm" id="inBtn" aria-pressed="false" aria-expanded="false" aria-controls="inBox" title="Add enemy buildings from a screenshot of the in-game map (P, or paste with Ctrl+V)">Intel<kbd>P</kbd></button>
 <div class="inbox" id="inBox" role="group" aria-label="Intel from a screenshot" hidden>
 <p><b>Intel from a screenshot.</b> Open the map in the game, take a screenshot and press <kbd>Ctrl</kbd>+<kbd>V</kbd> here, or drop or choose the file. Zoom in for better accuracy. The picture never leaves your computer.</p>
 <div class="inrow"><button type="button" id="inPick">Choose file</button><input type="file" id="inFile" accept="image/*" hidden>
@@ -285,13 +323,14 @@ body:not(.bkopen) .out>.bk{display:none}
 <span class="hintmap" id="hintMap">Click where your gun is.</span>
 <button type="button" class="g" id="tG" aria-pressed="false" title="Move gun (G)">Gun<kbd>G</kbd></button>
 <button type="button" class="i" id="tI" aria-pressed="false" title="Mark impact (I)">Impact<kbd>I</kbd></button>
-<button type="button" class="r" id="tR" aria-pressed="false" title="Ruler (R)">Ruler<kbd>R</kbd></button>
-<button type="button" class="b" id="tB" aria-pressed="false" title="Bunkers (B)">Bunkers<kbd>B</kbd></button>
-<button type="button" class="he" id="heBtn" aria-pressed="false" title="Height effect (H)">Height effect<kbd>H</kbd></button>
+<button type="button" class="xt r" id="tR" aria-pressed="false" title="Ruler (R)">Ruler<kbd>R</kbd></button>
+<button type="button" class="xt b" id="tB" aria-pressed="false" title="Bunkers (B)">Bunkers<kbd>B</kbd></button>
+<button type="button" class="xt he" id="heBtn" aria-pressed="false" title="Height effect (H)">Height effect<kbd>H</kbd></button>
 <button type="button" class="he" id="psBtn" aria-pressed="false" title="Where can the gun stand? Paints every place this weapon can hit the target from, with height and wind counted in (V)">Gun spots<kbd>V</kbd></button>
 <button type="button" id="zi" aria-label="Zoom in">+</button>
 <button type="button" id="zo" aria-label="Zoom out">−</button>
 <button type="button" id="zf">Fit</button>
+<button type="button" class="mobonly" id="moreBtn" aria-pressed="false">More</button>
 </div>
 </div>
 <div class="fig" id="fig">
@@ -328,7 +367,7 @@ body:not(.bkopen) .out>.bk{display:none}
 <h2>Shortcuts</h2>
 <div class="keys"><span><kbd>M</kbd> 2D map ⇄ 3D</span><span><kbd>Tab</kbd> side panel</span><span><kbd>G</kbd> move gun</span><span><kbd>I</kbd> mark impact</span><span><kbd>R</kbd> ruler</span><span><kbd>B</kbd> bunkers</span><span><kbd>N</kbd> names</span><span><kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>V</kbd> intel from a map screenshot</span><span><kbd>C</kbd> coastal guns</span><span><kbd>O</kbd> resources of the current war</span><span><kbd>H</kbd> height effect</span><span><kbd>L</kbd> find a grid coordinate (C8k3)</span><span><kbd>V</kbd> gun spots: where the target can be hit from</span><span><kbd>F</kbd> fire</span><span><kbd>0</kbd>–<kbd>5</kbd> wind level</span><span><kbd>←</kbd><kbd>→</kbd> wind direction (Shift: 1°)</span><span><kbd>Q</kbd><kbd>E</kbd> previous / next weapon</span><span><kbd>[</kbd><kbd>]</kbd> turn selected bunker 15° (Shift: 1°)</span><span><kbd>Del</kbd> delete selected bunker piece</span><span><kbd>Esc</kbd> cancel tool</span><span><kbd>?</kbd> this help</span></div>
 <p class="hint">2D: click sets the target (the first click sets the gun), drag markers to move them, drag the map to pan, scroll to zoom. 3D: drag to rotate, scroll to zoom, right-drag to pan; drag the gun or target to move them. Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.</p>
-<h2>How the solution is worked out</h2>
+<h2 id="howH">How the solution is worked out</h2>
 <div class="cols">
 <p><b>Map and heights.</b> Region maps and terrain were extracted from the game files. The map is 2184 m wide; heights are sampled every 2 m. Wherever the map shows water, ground below 0 m is treated as the water surface (0 m), since shells burst there rather than on the river or sea bed.</p>
 <p><b>Weapons.</b> Ranges and dispersion are read from the game's weapon tables and match the <a href="https://foxhole.wiki.gg/wiki/Artillery">wiki's artillery table</a>. Dispersion grows linearly from minimum to maximum range; the red ring shows it around the target.</p>
@@ -407,6 +446,9 @@ let S=null;
 
 /* ---------- region data ---------- */
 let REG=null;
+const PHONE=MOBQ.matches,TOUCH=matchMedia("(hover:none)").matches; // PHONE: smaller textures and nothing for 3D is fetched before 3D is opened
+const tp=t=>TOUCH?t.replace(/ · (drag still turns the view · )?I or Esc when [^·]*$/," · tap Impact again when done").replace(/\bClick\b/g,"Tap").replace(/\bclick\b/g,"tap"):t;
+let LAZY3=PHONE;
 const HEXW=2184,HEXH=2184*888/1024,PX=HEXW/1024;
 /* Every hex sits on the game's axial grid: centre x = gx·¾·width, y = (gy + gx⁄2)·height. Coordinates are metres in the
    current region's frame (x east, y south, origin = its centre) and carry on past its edge into the neighbours. */
@@ -451,7 +493,7 @@ let drawN=0,cutLast=-1;const CUTS=[];
 function bigCut(R,st){const o=st?R.dcuts:R,k=st||"cut";
  if(!o[k]){if(cutLast===drawN){drawSoon();return null}cutLast=drawN;o[k]=st?hexCut(R.dets[st],2048,1776):hexCut(R.img,1024,888);CUTS.push({o,k,n:0})}
  const e=CUTS.find(c=>c.o===o&&c.k===k);e.n=drawN;
- if(CUTS.length>24){let j=0;for(let i=1;i<CUTS.length;i++)if(CUTS[i].n<CUTS[j].n)j=i;const c=CUTS[j];if(c.n<drawN-1){c.o[c.k].width=0;c.o[c.k]=null;CUTS.splice(j,1)}}
+ if(CUTS.length>(PHONE?6:24)){let j=0;for(let i=1;i<CUTS.length;i++)if(CUTS[i].n<CUTS[j].n)j=i;const c=CUTS[j];if(c.n<drawN-1){c.o[c.k].width=0;c.o[c.k]=null;CUTS.splice(j,1)}}
  return o[k]}
 const cutOf=(R,big)=>mapDet&&R.dets&&R.dets[mapDet]?(big&&bigCut(R,mapDet)||R.dcutSs[mapDet]) // detailed map (display only: water and coast tests keep reading the game's own map)
  :big&&bigCut(R,"")||R.cutS;
@@ -487,12 +529,12 @@ function ensureRegion(id,full){ // image first (for drawing), then heights and o
  if(!R.pImg)R.pImg=loadImg("m/"+id+".jpg").then(img=>img.decode().catch(()=>{}).then(()=>{R.img=img;R.cutS=hexCut(img,256,222);drawSoon();return R})).catch(()=>{R.pImg=null});
  loadDet(R);
  if(full&&!R.pH)R.pH=Promise.all([R.pImg,loadImg("h/"+id+".png")]).then(([,him])=>{if(R.step===2){R.h=heights(him);R.hw=him.width;R.hh=him.height}rsBump(R,1);
-  loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump(R)}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
+  const x3=()=>{R.x3=null;loadImg("g/"+id+".jpg").then(im=>{R.gimg=im;rsBump(R)}).catch(()=>{}); // ground colours from the game's landscape layers (1 m)
   loadImg("g/l/"+id+".png").then(im=>{R.limg=im;rsBump(R)}).catch(()=>{}); // which layers cover each metre (for the ground detail)
   loadLDet();
   const oldObj=()=>loadImg("o/"+id+".png").then(im=>{R.obj=objects(im);rsBump(R)}).catch(()=>{}); // stand-in trees and boxes: only where the real models are missing
   if(BLD_ON)loadPLib(),fetch("p/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.prop=new Int16Array(buf.slice(4));rsBump(R)}else oldObj()}).catch(oldObj);else oldObj();
-  if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump(R)}}).catch(()=>{});return R}).catch(()=>{R.pH=null});
+  if(BLD_ON)loadBLib(),fetch("b/"+id+".bin").then(r=>r.ok?r.arrayBuffer():null).then(buf=>{if(buf){R.bld=new Int16Array(buf.slice(4));rsBump(R)}}).catch(()=>{})};if(LAZY3)R.x3=x3;else x3();return R}).catch(()=>{R.pH=null});
  return R}
 async function loadRegion(id){
  $("mmsg").textContent="Loading map…";$("mmsg").hidden=false;
@@ -643,12 +685,12 @@ function show(){
  save();specs();
  if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t)}
  for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
- setCompass();S=calc();calInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
+ setCompass();$("mSet").textContent=`${wpn().n} · wind ${num("ws")} km/h → ${num("wd")}°`;S=calc();calInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
  const ok=S&&isFinite(S.R)&&S.d>0;
  $("oAz").innerHTML=S&&S.d>0?S.az.toFixed(1)+"<small>°</small>":"–";
  $("oR").innerHTML=ok?Math.round(S.R)+"<small>m</small>":"–";
  $("oDl").textContent=S&&S.w.c==="Intelligence"?"Listening":"Dispersion";$("oD").innerHTML=S&&S.disp>0?(S.w.c==="Intelligence"?"":"±")+Math.round(S.disp)+"<small>m</small>":"–";
- if(!S){$("oSub").textContent=!REG?"":posOn&&!MP.t?"Click the target first.":!MP.g?(posOn?"Green: places this weapon can hit the target from. Click one to put the gun there.":"Click the map where your gun is."):"Now click the target.";$("oSt").textContent="";draw();if(scene)build();return}
+ if(!S){$("oSub").textContent=tp(!REG?"":posOn&&!MP.t?"Click the target first.":!MP.g?(posOn?"Green: places this weapon can hit the target from. Click one to put the gun there.":"Click the map where your gun is."):"Now click the target.");$("oSt").textContent="";draw();if(scene)build();return}
  const sg=v=>{const r=Math.round(v*10)/10;return (r>0?"+":r<0?"−":"±")+Math.abs(r).toFixed(Math.abs(r)<10?1:0)};
  let sub=`Flat distance <b>${S.d.toFixed(1)} m</b> · `;
  sub+=mode==="map"?`gun <b>${S.hG.toFixed(1)} m</b>, target <b>${S.hT.toFixed(1)} m</b> (Δh <b>${sg(S.dh)} m</b>)`:`Δh <b>${sg(S.dh)} m</b>`;
@@ -907,7 +949,7 @@ const w2s=(x,y)=>[((x+HEXW/2)/PX)*view.z+view.x,((y+HEXH/2)/PX)*view.z+view.y];
 const s2w=(sx,sy)=>({x:((sx-view.x)/view.z)*PX-HEXW/2,y:((sy-view.y)/view.z)*PX-HEXH/2});
 function sizeMap(){MW=mfig.clientWidth;MH=mfig.clientHeight;const r=Math.min(2,devicePixelRatio||1);mc.width=MW*r;mc.height=MH*r;mx.setTransform(r,0,0,r,0,0);draw()}
 function fitView(){stopZoom();if(!MW)sizeMap();
- const VW=Math.max(200,mfig.clientWidth-(document.body.classList.contains("bkopen")&&!mfig.classList.contains("mini")?$("bk").offsetWidth:0)); // leave out what the bunker drawer covers
+ const VW=Math.max(200,mfig.clientWidth-(document.body.classList.contains("bkopen")&&!(MOB()&&innerHeight>innerWidth)&&!mfig.classList.contains("mini")?$("bk").offsetWidth:0)); // leave out what the bunker drawer covers
  if(MP.g&&MP.t){const z=Math.min(4,Math.max(0.5,Math.min(VW,MH)/(Math.hypot(MP.g.x-MP.t.x,MP.g.y-MP.t.y)/PX*1.8+60)));view.z=z;
   const cx=(MP.g.x+MP.t.x)/2,cy=(MP.g.y+MP.t.y)/2;view.x=VW/2-((cx+HEXW/2)/PX)*z;view.y=MH/2-((cy+HEXH/2)/PX)*z;}
  else{view.z=Math.min(VW/1024,MH/888);view.x=(VW-1024*view.z)/2;view.y=(MH-888*view.z)/2}
@@ -925,7 +967,7 @@ function minZoom(){let x0=0,x1=0,y0=0,y1=0;for(const r of REGIONS){const o=offOf
  return Math.min(0.5,0.85*Math.min(MW/((x1-x0+HEXW)/PX),MH/((y1-y0+HEXH)/PX)))} // the whole world with a margin
 /* zoom glides to its target around a fixed screen point (the cursor; it follows the mouse while something is dragged) */
 let ZT=null;
-const stopZoom=()=>{ZT=null},panBusy=()=>!!ZT||!!(drag&&drag.moved&&!drag.what);
+const stopZoom=()=>{ZT=null},panBusy=()=>!!ZT||!!PINCH||!!(drag&&drag.moved&&!drag.what);
 function zoomAt(f,sx,sy){ZT={z:Math.max(minZoom(),Math.min(14,(ZT?ZT.z:view.z)*f)),sx,sy,t:ZT?ZT.t:0};drawSoon()}
 function stepZoom(now){const dt=ZT.t?Math.min(50,now-ZT.t):16,left=ZT.z/view.z;ZT.t=now;
  const done=reduce||Math.abs(Math.log(left))<0.004,f=done?left:Math.pow(left,1-Math.exp(-dt/55)),{sx,sy}=ZT;
@@ -1193,6 +1235,7 @@ function draw(){ddirty=false;drawN++;
   if(MP.g&&isC&&d<=CG_RANGE*1.6){const [gx2,gy2]=w2s(MP.g.x,MP.g.y);mx.strokeStyle="#8a4fbf";mx.lineWidth=1.5;mx.setLineDash([2,4]);mx.beginPath();mx.moveTo(gx2,gy2);mx.lineTo(cx2,cy2);mx.stroke();mx.setLineDash([])}}
  for(const o of MP.imp){const [ix,iy]=w2s(o.x,o.y);mx.strokeStyle="#101a26";mx.lineWidth=4;mx.beginPath();mx.moveTo(ix-7,iy-7);mx.lineTo(ix+7,iy+7);mx.moveTo(ix+7,iy-7);mx.lineTo(ix-7,iy+7);mx.stroke();
   mx.strokeStyle="#f0a030";mx.lineWidth=2;mx.stroke()}
+ loupe();
 }
 let bkOpen=false;
 function setBk(on){bkOpen=on;document.body.classList.toggle("bkopen",on);if(!on&&MP.tool==="b")setTool("")}
@@ -1203,7 +1246,8 @@ function setTool(t){if(t==="i"&&MP.tool!=="i")MP.shot=S&&MP.g&&MP.t?{...S,g:{...
  else if(t!=="i")MP.shot=null;
  MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tI3").setAttribute("aria-pressed",t==="i");$("hint3").hidden=t!=="i";$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
  if(t!=="r"&&MP.ruler){MP.ruler=null;draw()}
- $("hintMap").textContent=t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where each shell landed · I or Esc when the volley is marked":posOn?(!MP.t?"Click the target first.":!MP.g?"Click a green place for the gun.":"Green: the target can be hit from here · drag the gun there"):!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them"}
+ document.body.classList.toggle("aimed",!!(MP.g&&MP.t&&!t)); // phones drop the hint once both are set
+ $("hintMap").textContent=tp(t==="b"?`Click: place ${BKD[bkKind][0]} T${(BKD[bkKind][5]??bkTier)+1} · click a piece to select it · drag to move`:t==="r"?"Drag between two points to measure the straight-line distance.":t==="g"?"Click where the gun is.":t==="i"?"Click where each shell landed · I or Esc when the volley is marked":posOn?(!MP.t?"Click the target first.":!MP.g?"Click a green place for the gun.":"Green: the target can be hit from here · drag the gun there"):!MP.g?"Click where your gun is.":"Click to set the target · drag markers to move them")}
 $("tG").addEventListener("click",()=>setTool(MP.tool==="g"?"":"g"));$("tR").addEventListener("click",()=>setTool(MP.tool==="r"?"":"r"));$("tI").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tI3").addEventListener("click",()=>setTool(MP.tool==="i"?"":"i"));$("tB").addEventListener("click",()=>setTool(MP.tool==="b"?"":"b"));
 $("bkPieces").innerHTML=Object.entries(BKD).map(([k,d])=>`<button type="button" data-k="${k}"><i class="${d[4]?"g":""}">${esc(d[1]||"■")}</i>${esc(d[0])}</button>`).join("");
 $("bkPieces").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;bkKind=b.dataset.k;bkSave();bkPanel();setTool("b")});
@@ -1215,57 +1259,89 @@ $("zi").addEventListener("click",()=>zoomAt(1.4,MW/2,MH/2));$("zo").addEventList
 /* map controls: click = target (gun first if none) · drag a marker to move it · drag empty map to pan */
 let drag=null,gunDrag=false,isDragging=false,pend=false;
 function showSoon(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;show()})} // coalesce drag updates to one per frame
-function hitMarker(sx,sy){
- for(const k of ["t","g"]){const p=MP[k];if(!p)continue;const [x,y]=w2s(p.x,p.y);if(Math.hypot(sx-x,sy-y)<=16)return k}
- return null}
+function hitMarker(sx,sy,tch){let b=null,bd=tch?30:16; // a finger is less exact than the mouse
+ for(const k of ["t","g"]){const p=MP[k];if(!p)continue;const [x,y]=w2s(p.x,p.y),d=Math.hypot(sx-x,sy-y);if(d<=bd&&(!b||d<bd)){b=k;bd=d}}
+ return b}
+/* two fingers on the map: zoom and pan at once, keeping the ground under the fingers */
+const TP=new Map();let PINCH=null;
+const tpt=e=>{const r=mc.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+const pinchAt=()=>{const [a,b]=[...TP.values()];return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))}};
+function touchDown(e){if(e.pointerType!=="touch")return false;if(e.isPrimary)TP.clear();TP.set(e.pointerId,tpt(e));if(TP.size<2)return false;
+ if(TP.size===2){if(drag){if(drag.what){MP[drag.what]=drag.from;readAt(drag.from)}if(drag.ruler)MP.ruler=null}dropDrag();stopZoom();HOV=null;try{mc.setPointerCapture(e.pointerId)}catch(_){}PINCH=pinchAt()}
+ return true}
+function touchMove(e){if(!TP.has(e.pointerId))return !!PINCH;TP.set(e.pointerId,tpt(e));if(!PINCH)return false;
+ const n=pinchAt(),z=Math.max(minZoom(),Math.min(14,view.z*n.d/PINCH.d)),f=z/view.z;view.x=n.x-(PINCH.x-view.x)*f;view.y=n.y-(PINCH.y-view.y)*f;view.z=z;PINCH=n;drawSoon();return true}
+function touchUp(e){if(!TP.delete(e.pointerId)||!PINCH)return false;if(TP.size>1){PINCH=pinchAt();return true}
+ PINCH=null;const [q]=TP.values();if(q){const r=mc.getBoundingClientRect();drag={x:q[0],y:q[1],lx:q[0],ly:q[1],moved:true,mid:false,what:null,ox:0,oy:0,cx0:r.left,cy0:r.top,ruler:false}} // the finger that stays goes on panning
+ drawSoon();return true}
+/* the finger hides what it drags: a magnified view of the spot beside it */
+function loupe(){if(!drag||!drag.tch||!drag.moved||!(drag.what&&isDragging||drag.ruler))return;const p=drag.what?MP[drag.what]:MP.ruler.b,[x,y]=w2s(p.x,p.y),r=54,k=mc.width/MW,q=r/2;
+ const up=y>r*2+(!MOB()?0:MH>MW?resEl.offsetHeight+60:100)+46,cy=up?y-r-46:Math.max(r+6,Math.min(MH-r-60,y)),cx=up?Math.max(r+6,Math.min(MW-r-6,x)):x+(x>r*2+60?-1:1)*(r+50);
+ mx.save();circle(cx,cy,r);mx.fillStyle="#1c2836";mx.fill();mx.clip();mx.drawImage(mc,(x-q)*k,(y-q)*k,2*q*k,2*q*k,cx-r,cy-r,2*r,2*r);mx.restore();
+ mx.lineWidth=3;mx.strokeStyle="#eef3f9";circle(cx,cy,r);mx.stroke()}
 mc.addEventListener("contextmenu",e=>{if(MP.tool!=="b")return;e.preventDefault();const h=bkHit(s2w(e.offsetX,e.offsetY));if(h)bkDelete([h.key])});
 mc.addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault()}); // no browser autoscroll: the middle button pans
-mc.addEventListener("pointerdown",e=>{if(e.button===2||drag)return;const mid=e.button===1,m=mid||MP.tool==="i"||MP.tool==="r"?null:hitMarker(e.offsetX,e.offsetY),p0=s2w(e.offsetX,e.offsetY);
+mc.addEventListener("pointerdown",e=>{if(touchDown(e))return;if(e.button===2||drag)return;const tch=e.pointerType==="touch",mid=e.button===1,m=mid||MP.tool==="i"||MP.tool==="r"?null:hitMarker(e.offsetX,e.offsetY,tch),p0=s2w(e.offsetX,e.offsetY);
  if(MP.tool==="b"&&!m&&!mid){const h=bkHit(p0);if(h){
   drag={x:e.offsetX,y:e.offsetY,moved:false,cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,bk:{h,p0,single:e.shiftKey}};
   try{mc.setPointerCapture(e.pointerId)}catch(_){}mc.style.cursor="grabbing";return}}
  if(MP.tool==="r"&&!mid)MP.ruler={a:p0,b:p0};
- drag={x:e.offsetX,y:e.offsetY,lx:e.offsetX,ly:e.offsetY,moved:false,mid,what:m,ox:m?MP[m].x-p0.x:0,oy:m?MP[m].y-p0.y:0,
+ drag={x:e.offsetX,y:e.offsetY,lx:e.offsetX,ly:e.offsetY,moved:false,mid,tch,from:m?{...MP[m]}:null,what:m,ox:m?MP[m].x-p0.x:0,oy:m?MP[m].y-p0.y:0,
   cx0:e.clientX-e.offsetX,cy0:e.clientY-e.offsetY,ruler:MP.tool==="r"&&!mid}; /* canvas origin in client space at drag start */try{mc.setPointerCapture(e.pointerId)}catch(_){}if(m)mc.style.cursor="grabbing"});
 function dropDrag(){ // the drag ended without a release here (window lost, touch taken over): keep what was moved, place nothing
  if(!drag)return;const d=drag;drag=null;BKMOVE=null;mc.style.cursor="crosshair";if(d.what){gunDrag=false;isDragging=false;show()}else draw()}
-mc.addEventListener("pointercancel",dropDrag);
-mc.addEventListener("pointermove",e=>{
+mc.addEventListener("pointercancel",e=>{if(!touchUp(e))dropDrag()});
+mc.addEventListener("pointermove",e=>{if(touchMove(e))return;
  if(drag&&!e.buttons)dropDrag();
  if(drag){if(ZT){ZT.sx=e.clientX-drag.cx0;ZT.sy=e.clientY-drag.cy0}
-  const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;
+  const lx=e.clientX-drag.cx0,ly=e.clientY-drag.cy0,dx=lx-drag.x,dy=ly-drag.y;if(Math.hypot(dx,dy)>(e.pointerType==="touch"?10:4))drag.moved=true;
   if(drag.bk){if(drag.moved){const b=drag.bk,p=s2w(lx,ly);
    if(b.single){const L=toL(b.h.g,p.x,p.y);BKMOVE={g:b.h.g,ij:b.h.ij,di:Math.floor(L.u/CELL)-b.h.i,dj:Math.floor(L.v/CELL)-b.h.j}}
    else BKMOVE={g:b.h.g,dx:p.x-b.p0.x,dy:p.y-b.p0.y};drawSoon()}}
   else if(drag.ruler){if(drag.moved){MP.ruler.b=s2w(lx,ly);draw()}}
   else if(drag.moved){if(drag.what){gunDrag=drag.what==="g";isDragging=true;const p=s2w(lx,ly);MP[drag.what]={x:p.x+drag.ox,y:p.y+drag.oy};showSoon()}else{view.x+=lx-drag.lx;view.y+=ly-drag.ly;drag.lx=lx;drag.ly=ly;mc.style.cursor="grabbing";drawSoon()}}} // step by step: zooming or the map edge may move the view during the drag
  else mc.style.cursor=MP.tool==="i"||MP.tool==="r"?"crosshair":hitMarker(e.offsetX,e.offsetY)?"grab":"crosshair";
- if(REG){const p=s2w(e.offsetX,e.offsetY),gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
+ if(REG&&!(e.pointerType==="touch"&&!(drag&&drag.moved&&drag.what)))readAt(s2w(e.offsetX,e.offsetY))});
+function readAt(p){ // the line of facts about a point: height, distance, dial
+  {const gr=gridRef(p.x,p.y);HOV=p;drawSoon();let t=(gr?gr.text+" · ":"")+`Height ${hAt(p.x,p.y).toFixed(1)} m`;
   {const q=resNear(p,8/view.z*PX);if(q)t+=` · ${RESN[q.k]}`}
   if(posOn&&MP.t){const w=wpn(),h=hAt(p.x,p.y),wet=WET,c=solve({e:p.x,n:-p.y},h,{e:MP.t.x,n:-MP.t.y},hAt(MP.t.x,MP.t.y),w,ballistics());
    t+=wet!==NAVAL(w)?" · the gun can't stand here":` · gun here: ${isFinite(c.R)?c.az.toFixed(1)+"° / "+Math.round(c.R)+" m":"–"}`+(c.R>=w.mn&&c.R<=w.mx?"":" · out of range")}
   else if(MP.g){const w=wpn(),c=solve({e:MP.g.x,n:-MP.g.y},hAt(MP.g.x,MP.g.y),{e:p.x,n:-p.y},hAt(p.x,p.y),w,ballistics());
    t+=` · ${Math.round(c.d)} m from gun · dial ${isFinite(c.R)?Math.round(c.R)+" m":"–"}`+(isFinite(c.R)&&c.R>=w.mn&&c.R<=w.mx?" · in reach":" · out of reach")}
-  $("ro").textContent=t}
-});
+  $("ro").textContent=t}}
 mc.addEventListener("pointerleave",()=>{HOV=null;drawSoon()});
-mc.addEventListener("pointerup",e=>{
+mc.addEventListener("pointerup",e=>{if(touchUp(e))return;
  if(drag&&drag.bk){const b=drag.bk,mv=BKMOVE;BKMOVE=null;drag=null;mc.style.cursor="crosshair";BKSEL=b.h.key;
   if(mv&&mv.ij){if(mv.di||mv.dj)bkRelocate(b.h.g,[mv.ij],(i,j)=>[i+mv.di,j+mv.dj]);else{bkPanel();draw();bk3D()}}
   else if(mv&&(mv.dx||mv.dy)){b.h.g.ox+=mv.dx;b.h.g.oy+=mv.dy;bkChanged()}
   else{bkPanel();draw();bk3D()}return}
  if(drag&&drag.ruler){if(!drag.moved)MP.ruler=null;drag=null;draw();return} // ruler mode never places markers
- if(drag&&!drag.moved&&!drag.mid&&REG){const p=s2w(e.offsetX,e.offsetY);
+ if(drag&&!drag.moved&&!drag.mid&&REG){const p=s2w(e.offsetX,e.offsetY);more(false);if(drag.tch)readAt(p);
   if(MP.tool==="i")markImpact(p);
   else if(MP.tool==="b"){bkPlace(p);drag=null;return}
   else if(MP.tool==="g"||!MP.g&&!(posOn&&!MP.t))MP.g=p; // gun spots: the target comes first
   else MP.t=inSnap(p);
   if(MP.tool!=="i")setTool(""); // impact tool stays on so every shell of a volley can be marked
   show()}
- else if(drag&&drag.what){gunDrag=false;isDragging=false;show()} // final recompute (range envelope) after dragging a marker
+ else if(drag&&drag.what){gunDrag=false;isDragging=false;if(drag.tch)readAt(MP[drag.what]);show()} // final recompute (range envelope) after dragging a marker
  drag=null;mc.style.cursor="crosshair"});
 mc.addEventListener("wheel",e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);zoomAt(Math.exp(-Math.max(-300,Math.min(300,d))*0.0015),e.offsetX,e.offsetY)},{passive:false});
 const mro=new ResizeObserver(sizeMap);mro.observe(mfig);
+
+/* phone layout: the tools below the solution strip follow its height */
+const resEl=document.querySelector(".res");new ResizeObserver(()=>document.body.style.setProperty("--rh",resEl.offsetHeight+"px")).observe(resEl);
+function mobSet(){const on=MOBQ.matches,b=document.body.classList;if(on!==b.contains("mob")){b.toggle("mob",on);b.toggle("nopanel",on)}
+ const tools=mfig.querySelector(".tools"),ro=$("ro");if(on)tools.prepend(ro);else mfig.insertBefore(ro,$("mmsg").previousElementSibling);more(false)}
+function more(on){document.body.classList.toggle("tmore",on);$("moreBtn").setAttribute("aria-pressed",on)}
+$("moreBtn").addEventListener("click",()=>more(!document.body.classList.contains("tmore")));
+for(const id of ["inBtn","tR","tB"])$(id).addEventListener("click",()=>more(false));
+$("mSet").addEventListener("click",()=>togglePanel());$("pDone").addEventListener("click",()=>togglePanel());
+resEl.addEventListener("click",e=>{if(!e.target.closest("button"))resEl.classList.toggle("more")}); // tap the solution for its details
+document.querySelector(".out").addEventListener("pointerdown",e=>{const b=document.body.classList;if(b.contains("mob")&&!b.contains("nopanel")){e.stopPropagation();e.preventDefault();togglePanel()}},true); // tap beside the drawer closes it
+mobSet();MOBQ.addEventListener("change",()=>{mobSet();setView(view3)});
+if(TOUCH){const h=document.querySelector("#help .hint");h.innerHTML="<b>Map:</b> tap sets the gun, then the target. Hold a marker and slide to move it; a magnifier shows the exact spot. One finger pans, two fingers zoom.<br><b>3D:</b> one finger turns the view, two fingers zoom and pan.<br><b>Top strip:</b> tap the weapon line to change weapon and wind, tap the numbers for the details of the solution.<br>Red line: corrected shot. Red ring: dispersion. Blue: ground in reach.";h.style.cssText="margin:0 90px 14px 0;font-size:15px";
+ for(const e of [$("hint3"),...document.querySelectorAll("#help p")])e.innerHTML=tp(e.innerHTML);$("ro").textContent="";$("gtIn").placeholder="C8k3"}
 
 /* ---------- 3D ---------- */
 const fig=$("fig");let scene=null,cam,ren,ctl,grp,terr=null,terrTop=null,terrKey="",tags=[],shell=null,lastSpan=0,handles=[],focusPts=null,ovl=null,gunObj=null;
@@ -1312,7 +1388,7 @@ function groundMat(map,ex){const m=new THREE.MeshLambertMaterial({map}),lt=map&&
    stops the page for ~0.1 s at a time. Only for terrJob: it waits while the pictures are unpacked off
    the main thread (an <img> would be unpacked in the middle of a drawing step) */
 function* tileTex(cx,cn,span){
- const N=span>1100?4096:span>420?2048:1024,TH=128,k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k,HX=[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]];
+ const N=span>1100&&!PHONE?4096:span>420?2048:1024,TH=128,k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k,HX=[[-2,0],[-1,-1],[1,-1],[2,0],[1,1],[-1,1]];
  const near=[...RS].filter(([id,Q])=>Q.img).map(([id,Q])=>({Q,o:offOf(id)})).filter(({o})=>Math.abs(o.x-cx)<=span/2+HEXW/2&&Math.abs(o.y+cn)<=span/2+HEXH/2);
  const layers=LDET&&near.some(({Q})=>Q.gimg&&Q.limg),pics=new Map();let ready=false,ok=false,over=false;
  const unpack=i=>fetch(i.src,{cache:"force-cache"}).then(r=>r.blob()).then(b=>createImageBitmap(b,{premultiplyAlpha:"none",colorSpaceConversion:"none"})).then(b=>{over?b.close():pics.set(i,b)}).catch(()=>{}); // failed: the <img> itself is drawn
@@ -1347,7 +1423,7 @@ function warm(o){if(!WARM){WARM=new THREE.Scene();WARM.fog=scene.fog;for(const l
  g.drawRange=r;o.frustumCulled=fc;p?p.add(o):WARM.remove(o)}
 /* shaders and shared texture sheets of the full block, a moment after they arrive, while the page is still loading anyway */
 let warmed=false;
-function prewarm(){if(warmed||!scene||!PLIB||!BLIB||!LDET)return;warmed=true;
+function prewarm(){if(LAZY3||warmed||!scene||!PLIB||!BLIB||!LDET)return;warmed=true;
  const one=(G,m)=>{const o=new THREE.InstancedMesh(G.find(Boolean),m,1);o.setMatrixAt(0,new THREE.Matrix4());return o};
  const ground=()=>{const px=()=>{const t=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat);t.needsUpdate=true;return t},t=px();t.layerTex=px();t.layerTex.size=1;t.gpuShade=true;return new THREE.Mesh(new THREE.PlaneGeometry(1,1),groundMat(t,1))};
  const L=[()=>one(PLIB,propMat()),()=>one(BLIB,bldMat()),ground],next=()=>{if(!L.length)return;if(!isDragging&&!panBusy())warm(L.shift()());setTimeout(next,120)};setTimeout(next,120)}
@@ -1362,7 +1438,7 @@ function* gridOf(seg){let e=GRIDS.get(seg);if(e)return e;
  if(seg>140)for(const k of [...GRIDS.keys()])if(k>140)GRIDS.delete(k);
  GRIDS.set(seg,e);return e}
 function* makeTex(H,cx,cn,span,img,quick){ // the quick block's texture, and the drawn-up ground of spotter mode
- const N=quick?512:span>1100?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
+ const N=quick?512:span>1100&&!PHONE?4096:span>420?2048:1024,c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d");
  if(img){g.fillStyle="#9aa4a6";g.fillRect(0,0,N,N);g.imageSmoothingQuality="high";
   const k=N/span,X=x=>(x-(cx-span/2))*k,Y=y=>(y+(cn+span/2))*k;
   for(const [id,Rg] of RS){if(!Rg.img)continue;const o=offOf(id);if(Math.abs(o.x-cx)>span/2+HEXW/2||Math.abs(o.y+cn)>span/2+HEXH/2)continue;
@@ -1406,7 +1482,7 @@ function terrJob(args,done){const my=++terrJ,it=terrGen(...args),step=()=>{if(my
 function* terrGen(H,cx,cn,span,ex,img,quick){
  const full=!!img&&!quick,nt=new THREE.Group();let ok=false,tex=null;
  try{
- const seg=quick?Math.min(140,Math.round(span/6)):Math.min(1024,Math.round(span/(REG&&REG.step===1?1:1.5))),q1=seg+1,dd=span/seg,grid=yield* gridOf(seg);
+ const seg=quick?Math.min(140,Math.round(span/6)):Math.min(PHONE?512:1024,Math.round(span/(REG&&REG.step===1?1:1.5))),q1=seg+1,dd=span/seg,grid=yield* gridOf(seg);
  const geo=new THREE.BufferGeometry(),P=new Float32Array(q1*q1*3),Nm=new Float32Array(q1*q1*3),pa=new THREE.BufferAttribute(P,3);geo.userData.shared=true;
  let lo=1e9,hi=-1e9;
  for(let j=0;j<q1;j++){if(!(j&7))yield;const y=span/2-j*dd;for(let i=0;i<q1;i++){const k=(j*q1+i)*3,x=i*dd-span/2,h=H(x+cx,y+cn);P[k]=x;P[k+1]=y;P[k+2]=h*ex;if(h<lo)lo=h;if(h>hi)hi=h}}
@@ -1611,7 +1687,9 @@ function scene3(){ // the solution 3D draws: the real one, or with no target yet
  const G={e:MP.g.x,n:-MP.g.y},hG=hAt(MP.g.x,MP.g.y),b=ballistics();
  return {G,T:G,A:G,hG,hT:hG,hS:0,w:wpn(),th:b.th,tn:b.tn,az:lastAz,d:0,R:NaN,Rh:NaN,hc:b.hc,drift:0,D:{e:0,n:0},disp:0,self:false,gunOnly:true}}
 let dirty3=false,awake3=0;const wake3=()=>{awake3=performance.now()+400}; // the 3D view draws at full rate only while something in it changes
-function build(){dirty3=false;wake3();
+const MOB=()=>document.body.classList.contains("mob");
+function build(){if(MOB()&&fig.classList.contains("mini")){dirty3=true;return} // phones have no small view: built when 3D is opened
+ dirty3=false;wake3();
  const S=scene3();
  if(!UCYL){UCYL=keep(new THREE.CylinderGeometry(1,1,1,8).translate(0,0.5,0));USPH=keep(new THREE.SphereGeometry(1,12,8))}
  if(grp){scene.remove(grp);grp.traverse(o=>{o.geometry&&!o.geometry.userData.keep&&o.geometry.dispose();o.material&&!o.material.userData.keep&&o.material.dispose()})}
@@ -1734,7 +1812,7 @@ function build(){dirty3=false;wake3();
 }
 function fit(cx,cn,span,cy){lastSpan=span;const r=span*0.62;
  ctl.target.set(cx,cy,-cn);cam.position.set(cx+r*0.55,cy+r*0.8,-cn+r*0.95);cam.near=1;cam.far=span*12;cam.updateProjectionMatrix();ctl.update()}
-function size3(){wake3();const w=fig.clientWidth,h=fig.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+function size3(){wake3();const w=fig.clientWidth,h=fig.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 /* ---------- fire: animate a salvo landing at random inside the dispersion circle ---------- */
 let fx=[],fxG=null,fxScale=1;const BURSTS=[];
 function fire(){
@@ -1780,6 +1858,7 @@ let last3=0;
 function loop(t){
  requestAnimationFrame(loop);
  const mini=fig.classList.contains("mini"),since=t-last3;
+ if(mini&&MOB())return;
  if(!fx.length){if(mini&&(panBusy()||since<(terr&&!terr.userData.lo?250:100)))return; // small preview: a few frames a second, none while the map is panned or zoomed
   ctl.update();if(performance.now()>awake3&&!dirty3&&since<(mini?1000:250))return} // nothing changes: a slow heartbeat is enough and leaves the graphics card to the game
  last3=t;if(dirty3)build();
@@ -1831,12 +1910,12 @@ try{
  requestAnimationFrame(loop);
 }catch(e){scene=null;const p=document.createElement("p");p.style.cssText="padding:20px;margin:0";p.textContent="The 3D view couldn't start (WebGL may be off). The calculator still works.";fig.prepend(p)}
 /* ---------- single-screen layout: one big view, the other a small preview; side panel and bunker drawer slide in ---------- */
-let view3=false;try{view3=localStorage.getItem("fhView")==="3d";if(localStorage.getItem("fhPanel")==="0")document.body.classList.add("nopanel")}catch(e){}
-function setView(v3){view3=v3;const spot=mode!=="map",big3=view3||spot;
+let view3=false;try{view3=localStorage.getItem("fhView")==="3d";if(!PHONE&&localStorage.getItem("fhPanel")==="0")document.body.classList.add("nopanel")}catch(e){}
+function setView(v3){view3=v3;if(v3&&LAZY3){LAZY3=false;for(const R of RS.values())if(R.x3)R.x3()}const spot=mode!=="map",big3=view3||spot;
  mfig.classList.toggle("mini",big3&&!spot);fig.classList.toggle("mini",!big3);
  $("v2").setAttribute("aria-pressed",!big3);$("v3").setAttribute("aria-pressed",big3);$("v2").hidden=spot;
  try{localStorage.setItem("fhView",view3?"3d":"2d")}catch(e){}requestAnimationFrame(()=>{sizeMap();if(scene){size3();build()}})}
-function togglePanel(){const off=document.body.classList.toggle("nopanel");try{localStorage.setItem("fhPanel",off?"0":"1")}catch(e){}}
+function togglePanel(){const off=document.body.classList.toggle("nopanel");if(MOB())return;try{localStorage.setItem("fhPanel",off?"0":"1")}catch(e){}}
 for(const el of [mfig,fig]){ // a click on the small preview swaps the views
  const sw=e=>{if(!el.classList.contains("mini"))return;e.stopPropagation();e.preventDefault();if(e.type==="pointerdown")setView(el===fig)};
  el.addEventListener("pointerdown",sw,true);el.addEventListener("wheel",sw,{capture:true,passive:false});el.addEventListener("contextmenu",sw,true)}
@@ -1866,7 +1945,8 @@ setTool("");$("cgBtn").setAttribute("aria-pressed",cgOn);$("heBtn").setAttribute
 }
 </script>
 <script>
-(()=>{const v=document.querySelector(".windref video");if(!v)return;let box=null;
+(()=>{const v=document.querySelector(".windref video");if(!v)return;const D=v.closest("details"),run=()=>{if(D.open)v.play().catch(()=>{});else v.pause()};D.addEventListener("toggle",run);if(!MOBQ.matches)D.open=true; // on a phone the clip is fetched only when asked for
+ let box=null;
  const close=()=>{if(box){box.remove();box=null}};
  v.addEventListener("click",()=>{if(box)return;box=document.createElement("div");box.className="vbox";box.setAttribute("role","dialog");box.setAttribute("aria-label","Wind levels, enlarged");
   const big=document.createElement("video");big.src=v.currentSrc||v.src;big.autoplay=big.loop=big.muted=big.playsInline=true;
