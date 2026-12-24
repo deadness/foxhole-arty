@@ -172,6 +172,7 @@ body:not(.bkopen) .out>.bk{display:none}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.out{order:-1}.fig{min-height:360px}#mapfig{min-height:440px}}
 @media(max-width:600px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}.res button{grid-column:1/-1}}
 .logrow{display:flex;gap:8px;width:100%}
+.trend{margin-top:10px;display:grid;gap:6px}.trend .tl{font-size:13px;color:#d5dfea}.trend .hint{margin:0}.trend .tv{display:flex;align-items:center;justify-content:space-between;gap:10px}.trend .tv input{width:90px}.sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}.sw.rise{background:#ffb02e}.sw.fall{background:#4cc9e8}
 .windref{margin-top:8px}.windref summary{cursor:pointer;font-size:12px;opacity:.85}.windref video{display:block;width:100%;margin-top:6px;border-radius:6px;background:#000;cursor:zoom-in}
 .vbox{position:fixed;inset:0;z-index:40;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:zoom-out}
 .vbox video{width:min(92vw,calc(84vh*16/9));height:auto;border-radius:8px;box-shadow:0 10px 40px #000a}.vbox p{color:#cfd8e3;font-size:14px;margin:0}
@@ -274,6 +275,10 @@ const MOBQ=matchMedia("(max-width:760px),(pointer:coarse) and (max-height:520px)
 <div class="seg" role="group" aria-label="Flag flutter" style="margin-top:6px">
 <button type="button" data-ws="5.2" title="Slow flutter, flag barely moving: 3–7.4 km/h, sets the middle 5.2">Flag 1</button><button type="button" data-ws="9.6" title="Gentle flutter: 7.4–11.8 km/h, sets the middle 9.6">2</button><button type="button" data-ws="14" title="Steady flutter: 11.8–16.2 km/h, sets the middle 14">3</button><button type="button" data-ws="18.4" title="Fast flutter, flag snapping: 16.2–20.6 km/h, sets the middle 18.4">4</button><button type="button" data-ws="22.8" title="Violent flutter, flag straining: 20.6–25 km/h, sets the middle 22.8">5</button>
 </div>
+<div class="trend"><div class="tl">If the wind changes <span id="wvHint"></span></div>
+<div class="seg" role="group" aria-label="Wind trend" id="wtSeg"><button type="button" data-wt="off">Off</button><button type="button" data-wt="fall" title="The wind is dying down: shade only the upwind side">Falling</button><button type="button" data-wt="both" title="Not sure: shade both sides">Either</button><button type="button" data-wt="rise" title="The wind is picking up: shade only the downwind side">Rising</button></div>
+<label class="tv">Change to allow for (km/h)<input type="number" id="wv" min="0.5" max="22" step="0.5" inputmode="decimal"></label>
+<p class="hint"><i class="sw rise"></i>stronger wind carries the salvo this way · <i class="sw fall"></i>weaker wind leaves it this way. The aim itself is not changed.</p></div>
 <details class="windref"><summary>Reading the level from a flag</summary><video src="https://media.tenor.com/2XirWTGLN7IAAAPo/wind-tier-windtier-windtiers-foxhole-arty-utility-spotter.mp4" loop muted playsinline preload="none" aria-label="Flags at wind levels 1 to 5" title="Click to enlarge"></video><p class="hint">Levels 1–5, left to right, top to bottom. Clip shared by the Foxhole community (Tenor).</p></details>
 <p class="hint" id="wsHint">The game's wind runs 3–25 km/h. The wind sock has four positions (0: 3, 1: 8.3, 2: 16.7, 3: 25 km/h) and sits between them for speeds in between. Flag levels 1–5 are a rough community reading: the 3–25 km/h range in five equal bands, each button setting its band's middle (5.2, 9.6, 14, 18.4, 22.8). Direction is where flags and the sock point.</p>
 <div class="cal" id="cal" data-m="map"></div>
@@ -426,8 +431,8 @@ const $=id=>document.getElementById(id);
   for(let n=0,len=6+Math.floor(rnd()*22);n<len;n++){g.fillRect(((x%N)+N)%N*PX,((y%N)+N)%N*PX,PX*2,PX);const d=Math.floor(rnd()*4);x+=d===0?1:d===1?-1:0;y+=d===2?1:d===3?-1:0}}
  document.body.style.backgroundImage=`url(${c.toDataURL()})`;document.body.style.backgroundSize=`${N*PX}px`;
 })();
-const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","hc","an"];
-const DEF={wp:"7",wk:1.35,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:3,hc:true,an:45,ex:"2"};
+const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","wv","hc","an"];
+const DEF={wp:"7",wk:1.35,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:3,wv:4,hc:true,an:45,ex:"2"};
 let groups=[...new Set(W.map(w=>w.c))];
 $("wp").innerHTML=groups.map(g=>`<optgroup label="${g}">`+W.map((w,i)=>w.c===g?`<option value="${i}">${w.n}</option>`:"").join("")+"</optgroup>").join("");
 let saved={};try{saved=JSON.parse(localStorage.getItem("fhArty3")||"{}")}catch(e){}
@@ -599,6 +604,29 @@ function windAt(dAim,w,P,dh){ // drift vector (e,n) for an aim distance. P: wind
  const mag=P.wk*Math.max(0,Math.min(25,P.ws))/3.6*t;
  const p=pos(mag,P.wd);return {e:p.e,n:p.n,src:"wind"};
 }
+/* wind trend: how far the salvo's centre moves off the target if the wind changes by wv km/h after it was read; the direction stays.
+   Returns metres downwind (rise) and upwind (fall), limited to the game's 3-25 km/h */
+let windTrend="both";try{windTrend=localStorage.getItem("fhTrend")||"both"}catch(e){}
+function trendShift(){
+ if(windTrend==="off"||mode!=="map"||!S||!(S.d>0)||S.w.c==="Intelligence")return null;
+ const v=Math.max(0,Math.min(25,num("ws"))),dv=Math.max(0,Math.min(22,num("wv"))),k=num("wk")/3.6*flightTime(S.d,S.dh,S.tn),dir=pos(1,num("wd"));
+ return {rise:windTrend==="fall"?0:k*(Math.min(25,v+dv)-v),fall:windTrend==="rise"?0:k*(v-Math.min(v,Math.max(3,v-dv))),x:dir.e,y:-dir.n};
+}
+function trendDraw(tx,ty,pz){
+ const t=trendShift();if(!t)return;const r=Math.max(S.disp||0,4)*pz,a=Math.atan2(t.y,t.x);
+ for(const [m,sg,rgb] of [[t.rise,1,"255,176,46"],[t.fall,-1,"76,201,232"]]){if(m<0.5)continue;
+  const b=sg>0?a:a+Math.PI,L=m*pz;mx.save();mx.translate(tx,ty);mx.rotate(b);
+  mx.beginPath();mx.arc(0,0,r,-Math.PI/2,Math.PI/2,true);mx.arc(L,0,r,Math.PI/2,-Math.PI/2,true);mx.closePath(); // circle swept along the wind
+  mx.save();const o=new Path2D();o.rect(-r-L-9,-r-9,2*(r+L)+18,2*r+18);o.arc(0,0,r,0,7);mx.clip(o,"evenodd"); // only what lies outside the spread circle
+  const g=mx.createLinearGradient(0,0,r+L,0);g.addColorStop(0,`rgba(${rgb},.15)`);g.addColorStop(1,`rgba(${rgb},.7)`);mx.fillStyle=g;mx.fill();mx.strokeStyle=`rgb(${rgb})`;mx.lineWidth=2;mx.stroke();mx.restore();
+  mx.restore();
+  if(r>26){const c=Math.cos(b),n=Math.sin(b),lab=`wind ${sg>0?"up":"down"}: ${Math.round(m)} m`;mx.font="700 14px \"Barlow Condensed\",sans-serif";const w=mx.measureText(lab).width+8,cx=tx+c*(r+L+8)+c*w/2,cy=ty+n*(r+L+8)+n*9;
+   mx.fillStyle="#101a26d9";mx.fillRect(cx-w/2,cy-9,w,18);mx.fillStyle=`rgb(${rgb})`;mx.fillText(lab,cx-w/2+4,cy+5)}
+ }
+}
+function trendInfo(){for(const b of document.querySelectorAll("[data-wt]"))b.setAttribute("aria-pressed",b.dataset.wt===windTrend);
+ const t=trendShift(),p=[];if(t){if(t.fall>=0.5)p.push(`${Math.round(t.fall)} m upwind`);if(t.rise>=0.5)p.push(`${Math.round(t.rise)} m downwind`)}
+ $("wvHint").textContent=p.length?"→ salvo moves up to "+p.join(" or "):""}
 function calc(){
  const w=wpn();let G,T,hG,hT,hS=0,self=false;
  if(mode==="map"){
@@ -685,7 +713,7 @@ function show(){
  save();specs();
  if(REG&&REGIONS.length){ensureDetail(MP.g);ensureDetail(MP.t)}
  for(const k of ["gd","ga","gh"])$(k).disabled=$("self").checked;
- setCompass();$("mSet").textContent=`${wpn().n} · wind ${num("ws")} km/h → ${num("wd")}°`;S=calc();calInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
+ setCompass();$("mSet").textContent=`${wpn().n} · wind ${num("ws")} km/h → ${num("wd")}°`;S=calc();calInfo();trendInfo();envelope(gunDrag||cmpDrag); // coarse reach while something is being dragged
  const ok=S&&isFinite(S.R)&&S.d>0;
  $("oAz").innerHTML=S&&S.d>0?S.az.toFixed(1)+"<small>°</small>":"–";
  $("oR").innerHTML=ok?Math.round(S.R)+"<small>m</small>":"–";
@@ -717,6 +745,7 @@ $("mMap").addEventListener("click",()=>setMode("map"));
 $("mSpot").addEventListener("click",()=>setMode("spot"));
 $("wp").addEventListener("change",()=>show());
 document.querySelectorAll("[data-ws]").forEach(b=>b.addEventListener("click",()=>{$("ws").value=b.dataset.ws;show()}));
+$("wtSeg").addEventListener("click",e=>{const b=e.target.closest("[data-wt]");if(!b)return;windTrend=b.dataset.wt;try{localStorage.setItem("fhTrend",windTrend)}catch(e){}show()});
 $("f").addEventListener("input",e=>{if(e.target.id!=="wp")show()});
 $("f").addEventListener("submit",e=>e.preventDefault());
 $("cp").addEventListener("click",()=>{if(!S||!isFinite(S.R))return;const t=`Azimuth ${S.az.toFixed(1)}° / Distance ${Math.round(S.R)} m`;
@@ -1205,6 +1234,7 @@ function draw(){ddirty=false;drawN++;
   for(const r of [w.mn,w.mx]){if(r>0){mx.strokeStyle="#101a26aa";circle(gx,gy,r*pz);mx.stroke()}}
   mx.setLineDash([]);
   if(MP.t){const [tx,ty]=w2s(MP.t.x,MP.t.y);
+   trendDraw(tx,ty,pz);
    if(S&&S.disp>0){mx.fillStyle="#b8291a22";mx.strokeStyle="#b8291acc";mx.lineWidth=1.5;circle(tx,ty,S.disp*pz);mx.fill();mx.stroke();
     if(S.disp*pz>26){const lab=(S.w.c==="Intelligence"?"":"±")+Math.round(S.disp)+" m",lx=tx+S.disp*pz*0.71+4,ly=ty-S.disp*pz*0.71-4;mx.font="700 14px \"Barlow Condensed\",sans-serif";const tw=mx.measureText(lab).width;
      mx.fillStyle="#101a26d9";mx.fillRect(lx-3,ly-13,tw+8,18);mx.fillStyle="#ffb3a6";mx.fillText(lab,lx+1,ly+1)}}
