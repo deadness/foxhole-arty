@@ -229,10 +229,11 @@ const MOBQ=matchMedia("(max-width:760px),(pointer:coarse) and (max-height:520px)
 <select id="wp" aria-label="Weapon"></select>
 <div class="spec" id="spec"></div>
 <div class="row two" style="margin-top:8px">
-<label>Wind factor (game: 1.35)<input type="number" id="wk" step="0.05" min="0"></label>
+<label id="wkL">Wind factor (game: 1.35)<input type="number" id="wk" step="0.05" min="0"></label>
 <label>Extra range correction (m)<input type="number" id="cf" step="1"></label>
 </div>
-<p class="hint">Drift = wind factor × wind speed (m/s) × flight time, downwind. 1.35 is the game's own default; the live servers may differ, so check it against your impacts.</p>
+<label class="chk" id="r2L" hidden><input type="checkbox" id="r2"> Use the Storm Cannon wind rule for the RA-2 (untested)</label>
+<p class="hint" id="wkHint"></p>
 </fieldset>
 <fieldset data-m="spot" hidden>
 <legend>Spotter → gun</legend>
@@ -376,7 +377,7 @@ const MOBQ=matchMedia("(max-width:760px),(pointer:coarse) and (max-height:520px)
 <div class="cols">
 <p><b>Map and heights.</b> Region maps and terrain were extracted from the game files. The map is 2184 m wide; heights are sampled every 2 m. Wherever the map shows water, ground below 0 m is treated as the water surface (0 m), since shells burst there rather than on the river or sea bed.</p>
 <p><b>Weapons.</b> Ranges and dispersion are read from the game's weapon tables and match the <a href="https://foxhole.wiki.gg/wiki/Artillery">wiki's artillery table</a>. Dispersion grows linearly from minimum to maximum range; the red ring shows it around the target.</p>
-<p><b>Wind.</b> The game adds the wind to every shell's flight: speed 3–25 km/h, read from the wind sock (four positions) or how fast flags flutter. A shell drifts downwind by wind factor × wind speed (m/s) × flight time, whichever way you fire; flight time comes from the distance, the height difference and the shell angle below. The aim point moves upwind by that much. 1.35 is the game's default factor; impact marks replace the whole estimate with what you measure.</p>
+<p><b>Wind.</b> The game adds the wind to every shell's flight: speed 3–25 km/h, read from the wind sock (four positions) or how fast flags flutter. A shell drifts downwind by wind factor × wind speed (m/s) × flight time, whichever way you fire; flight time comes from the distance, the height difference and the shell angle below. The aim point moves upwind by that much. The Storm Cannon is different: its drift is wind speed (m/s) × distance ÷ 22.5 m/s, without the factor. That comes from the game's client files and one measured shot. 1.35 is the game's default factor; impact marks replace the whole estimate with what you measure.</p>
 <p><b>Calibrate from impacts.</b> After a shot, choose Mark impact and click where each shell landed (the tool stays on for a whole volley; I or Esc ends it). Every marked impact also goes into the shot log, with the full solution it was fired with: Copy shot log puts it on the clipboard to send for analysis. The tool measures the real drift (the gap between where it aimed and where the shell fell), averages several impacts to cancel dispersion, and uses that instead of the estimate. Wind changes every few minutes; clear and re-mark when it shifts.</p>
 <p><b>Height.</b> Shells follow an arc, so a target below the gun is reached with a shorter dial and one above needs a longer one. Players report mortars hitting far beyond max range from high ground even into a headwind, and the wiki notes elevated guns can fire past their maximum range. The tool stretches or shortens the dial so a fixed-angle arc passes through the target: R = d ⁄ (1 − Δh ⁄ (d · tan θ)). The game's exact launch angle isn't published (45° default); if impacts land consistently long or short on slopes, adjust it.</p>
 </div>
@@ -431,8 +432,8 @@ const $=id=>document.getElementById(id);
   for(let n=0,len=6+Math.floor(rnd()*22);n<len;n++){g.fillRect(((x%N)+N)%N*PX,((y%N)+N)%N*PX,PX*2,PX);const d=Math.floor(rnd()*4);x+=d===0?1:d===1?-1:0;y+=d===2?1:d===3?-1:0}}
  document.body.style.backgroundImage=`url(${c.toDataURL()})`;document.body.style.backgroundSize=`${N*PX}px`;
 })();
-const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","wv","hc","an"];
-const DEF={wp:"7",wk:1.35,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:3,wv:4,hc:true,an:45,ex:"2"};
+const ids=["wp","wk","cf","self","gd","ga","gh","td","ta","th","wd","ws","wv","hc","an","r2"];
+const DEF={wp:"7",wk:1.35,cf:0,self:false,gd:140,ga:200,gh:0,td:120,ta:95,th:14,wd:45,ws:3,wv:4,hc:true,an:45,ex:"2",r2:false};
 let groups=[...new Set(W.map(w=>w.c))];
 $("wp").innerHTML=groups.map(g=>`<optgroup label="${g}">`+W.map((w,i)=>w.c===g?`<option value="${i}">${w.n}</option>`:"").join("")+"</optgroup>").join("");
 let saved={};try{saved=JSON.parse(localStorage.getItem("fhArty3")||"{}")}catch(e){}
@@ -590,18 +591,24 @@ function regionGuns(){if(!cgOn||!REG)return [];const out=[];
  for(const [id,R] of RS){if(!R.h&&R!==REG)continue;const o=offOf(id);for(const c of CG[id]||[])out.push({...c,x:c.x+o.x,y:c.y+o.y})}return out}
 
 /* ---------- calculation ---------- */
-function windParams(){return {wk:num("wk"),ws:num("ws"),wd:num("wd"),tn:Math.tan(ballistics().th)}}
+function windParams(){return {wk:num("wk"),ws:num("ws"),wd:num("wd"),tn:Math.tan(ballistics().th),r2:$("r2").checked}}
+/* 300 mm long range artillery: the game has its own shell speed "only used for wind calculations" (LRArtillery.WindFactor = 2250 cm/s in the client files).
+   Drift = wind (m/s) × distance / this speed, no 1.35. Supported by one measured shot; the live servers may use another value: change it here */
+const LR_WIND_SPEED=22.5; // m/s
+const lrWind=(w,P)=>w.n==="Storm Cannon"||(w.n==="Tempest Cannon RA-2"&&(P?P.r2:$("r2").checked)); // the RA-2 only when asked for: untested
+const windTime=(d,dh,tn,lr)=>lr?d/LR_WIND_SPEED:flightTime(d,dh,tn); // seconds the wind acts on the shell
+const impOf=lr=>MP.imp.filter(o=>!!o.lr===lr); // impacts only calibrate guns that share their wind rule
 /* flight time (s) of a shell launched at angle θ (tan tn) that lands d metres away, dh metres above the gun: d·tanθ − g t²/2 = dh */
 function flightTime(d,dh,tn){const v=2*(d*tn-(dh||0))/9.8;return v>0?Math.sqrt(v):0}
 /* the game adds the wind to the shell's launch velocity (× WindFactor 1.35 by default): it drifts downwind by
    factor × wind (m/s) × flight time, whichever way it is fired */
 function windAt(dAim,w,P,dh){ // drift vector (e,n) for an aim distance. P: windParams() read once by callers that solve thousands of points
- P=P||windParams();const t=flightTime(dAim,dh,P.tn);
- if(mode==="map"&&MP.imp.length){ // measured drift from impacts, per second of flight, scaled to this shot's flight time
-  let e=0,n=0;for(const o of MP.imp){const f=1/Math.max(0.5,flightTime(Math.max(1,o.d),0,P.tn));e+=(o.x-o.ax)*f;n+=-(o.y-o.ay)*f}
-  e/=MP.imp.length;n/=MP.imp.length;return {e:e*t,n:n*t,src:"impacts"};
+ P=P||windParams();const lr=lrWind(w,P),t=windTime(dAim,dh,P.tn,lr),imp=mode==="map"&&MP.imp.length?impOf(lr):[];
+ if(imp.length){ // measured drift from impacts, per second of flight, scaled to this shot's flight time
+  let e=0,n=0;for(const o of imp){const f=1/Math.max(0.5,windTime(Math.max(1,o.d),0,P.tn,lr));e+=(o.x-o.ax)*f;n+=-(o.y-o.ay)*f}
+  e/=imp.length;n/=imp.length;return {e:e*t,n:n*t,src:"impacts"};
  }
- const mag=P.wk*Math.max(0,Math.min(25,P.ws))/3.6*t;
+ const mag=(lr?1:P.wk)*Math.max(0,Math.min(25,P.ws))/3.6*t;
  const p=pos(mag,P.wd);return {e:p.e,n:p.n,src:"wind"};
 }
 /* wind trend: how far the salvo's centre moves off the target if the wind changes by wv km/h after it was read; the direction stays.
@@ -609,7 +616,7 @@ function windAt(dAim,w,P,dh){ // drift vector (e,n) for an aim distance. P: wind
 let windTrend="both";try{windTrend=localStorage.getItem("fhTrend")||"both"}catch(e){}
 function trendShift(){
  if(windTrend==="off"||mode!=="map"||!S||!(S.d>0)||S.w.c==="Intelligence")return null;
- const v=Math.max(0,Math.min(25,num("ws"))),dv=Math.max(0,Math.min(22,num("wv"))),k=num("wk")/3.6*flightTime(S.d,S.dh,S.tn),dir=pos(1,num("wd"));
+ const v=Math.max(0,Math.min(25,num("ws"))),dv=Math.max(0,Math.min(22,num("wv"))),lr=lrWind(S.w),k=(lr?1:num("wk"))/3.6*windTime(S.d,S.dh,S.tn,lr),dir=pos(1,num("wd"));
  return {rise:windTrend==="fall"?0:k*(Math.min(25,v+dv)-v),fall:windTrend==="rise"?0:k*(v-Math.min(v,Math.max(3,v-dv))),x:dir.e,y:-dir.n};
 }
 /* the ground inside the spread circle at both ends of the wind change (and so at every speed between): a lens centred between the two circles.
@@ -657,7 +664,7 @@ function ballistics(){const th=Math.max(15,Math.min(80,num("an")||45))*rad;retur
 /* fire solution for one gun/target pair: wind-shifted aim point, then the dial range (height-corrected if enabled) */
 function solve(G,hG,T,hT,w,b,P){
  let A={...T},D={e:0,n:0,src:"wind"};const nb=w.c==="Intelligence";if(nb)b={...b,hc:false,cf:0};
- for(let i=0;i<(nb?0:5);i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w,P,hT-hG);A={e:T.e-D.e,n:T.n-D.n}}
+ for(let i=0,k=nb?0:lrWind(w,P)?30:5;i<k;i++){D=windAt(Math.hypot(A.e-G.e,A.n-G.n),w,P,hT-hG);A={e:T.e-D.e,n:T.n-D.n}}
  const V={e:A.e-G.e,n:A.n-G.n},d=Math.hypot(V.e,V.n),az=((Math.atan2(V.e,V.n)/rad)+360)%360;
  const dh=hT-hG,den=1-dh/(d*b.tn),Rh=den>0&&d>0?d/den:NaN;
  const R=(b.hc?Rh:d)+b.cf;
@@ -685,7 +692,7 @@ function* envGen(fast){const w=wpn(),b=ballistics(),G={e:MP.g.x,n:-MP.g.y},hG=hA
  ENV=E;ENVF=F}
 function envelope(fast){
  if(mode!=="map"||!REG||!MP.g){envJob++;envBusy=false;ENV=ENVF=null;envKey="";return}
- const w=wpn(),b=ballistics(),key=[heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp)].join("|");
+ const w=wpn(),b=ballistics(),key=[heOn,REG.id,HGEN,MP.g.x,MP.g.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,$("r2").checked,JSON.stringify(MP.imp)].join("|");
  if(key!==envKey){envKey=key;envJob++;envBusy=envFine=false;for(const _ of envGen(true));}
  if(fast||envFine||envBusy)return;
  envBusy=true;const my=++envJob,it=envGen(false);
@@ -698,9 +705,11 @@ function inReach(T){ // is a world point inside the computed envelope?
  return ENV.rays[k].some(([a,b])=>r>=a-1&&r<=b+1);
 }
 function save(){const o={v:7,mode,rg:MP.rg,g:MP.g,t:MP.t,imp:MP.imp};for(const k of ids){const el=$(k);o[k]=el.type==="checkbox"?el.checked:el.value}try{localStorage.setItem("fhArty3",JSON.stringify(o))}catch(e){}}
-function specs(){const w=wpn();$("spec").innerHTML=`<span>Faction</span><b>${w.f}</b><span>Range</span><b>${w.mn}–${w.mx} m</b><span>${w.c==="Intelligence"?"Listening radius":"Dispersion"}</span><b>${w.a0}–${w.a1} m radius</b>`+(w.c==="Intelligence"?`<span>Listens</span><b>15 min, not in severe weather</b>`:"")}
+function specs(){const w=wpn(),lr=lrWind(w);$("wk").disabled=lr;$("wkL").style.opacity=lr?.5:"";$("r2L").hidden=w.n!=="Tempest Cannon RA-2";
+ $("wkHint").textContent=lr?`Drift = wind speed (m/s) × distance ÷ ${LR_WIND_SPEED} m/s, downwind; the wind factor is not used. From the game's client files${w.n==="Storm Cannon"?" and one measured shot":", untested on the RA-2"}; the live servers may differ.`:"Drift = wind factor × wind speed (m/s) × flight time, downwind. 1.35 is the game's own default; the live servers may differ, so check it against your impacts.";
+ $("spec").innerHTML=`<span>Faction</span><b>${w.f}</b><span>Range</span><b>${w.mn}–${w.mx} m</b><span>${w.c==="Intelligence"?"Listening radius":"Dispersion"}</span><b>${w.a0}–${w.a1} m radius</b>`+(w.c==="Intelligence"?`<span>Listens</span><b>15 min, not in severe weather</b>`:"")}
 /* shot log: every marked impact with the full solution it was fired with, kept across visits, copied out for analysis */
-function shotInputs(){return {wpn:wpn().n,windFactor:num("wk"),wd:num("wd"),windKmh:num("ws"),model:"game",hc:$("hc").checked,an:num("an"),cf:num("cf")}}
+function shotInputs(){return {wpn:wpn().n,windFactor:lrWind(wpn())?null:num("wk"),wd:num("wd"),windKmh:num("ws"),model:lrWind(wpn())?"lr"+LR_WIND_SPEED:"game",hc:$("hc").checked,an:num("an"),cf:num("cf")}}
 function shotLog(){try{return JSON.parse(localStorage.getItem("fhShots")||"[]")}catch(e){return []}}
 function logShot(p,F){const L=shotLog(),r1=v=>Math.round(v*10)/10;
  L.push({at:new Date().toISOString().slice(0,16),where:whereName(F.g)+(whereName(F.t)!==whereName(F.g)?" → "+whereName(F.t):""),...F.in,
@@ -713,9 +722,10 @@ function logWire(){const c=$("logCopy");if(!c)return;
  $("logClr").addEventListener("click",()=>{if(confirm("Delete all logged shots? Copy them first if you have not sent them yet.")){localStorage.removeItem("fhShots");calInfo()}})}
 function calInfo(){
  const el=$("cal");if(mode!=="map"){el.hidden=true;return}el.hidden=false;
+ const ni=impOf(lrWind(wpn())).length,other=MP.imp.length-ni;
  if(!MP.imp.length){el.innerHTML=`<span>No impacts marked. After a shot, use <b>Mark impact</b> on the map.</span>`+logButtons();logWire();return}
  const D=S?S.D:null,dir=D?((Math.atan2(D.e,D.n)/rad)+360)%360:0;
- el.innerHTML=`<span>Measured from <b>${MP.imp.length} impact${MP.imp.length>1?"s":""}</b>${D?`: ${Math.hypot(D.e,D.n).toFixed(0)} m toward ${dir.toFixed(0)}°`:""}</span><button type="button" class="mini" id="clr">Clear</button>`+logButtons();
+ el.innerHTML=`<span>${ni?`Measured from <b>${ni} impact${ni>1?"s":""}</b>${D?`: ${Math.hypot(D.e,D.n).toFixed(0)} m toward ${dir.toFixed(0)}°`:""}`:""}${other?`${ni?". ":""}${other} marked impact${other>1?"s":""} not used: fired with a gun the wind affects differently.`:""}</span><button type="button" class="mini" id="clr">Clear</button>`+logButtons();
  $("clr").addEventListener("click",()=>{MP.imp=[];show()});logWire();
 }
 let BKRG=null;
@@ -749,6 +759,8 @@ function show(){
  const near=MP.g?regionGuns().filter(c=>c.t==="C").map(c=>Math.hypot(c.x-MP.g.x,c.y-MP.g.y)).filter(d=>d<=CG_RANGE).sort((a,b)=>a-b):[];
  if(mode==="map"&&heOn&&!S.hc)st+=` <span class="warn">Height effect needs “Correct range for height difference” turned on.</span>`;
  if(mode==="map"&&near.length)st+=` <span class="warn">Your gun is inside a coastal gun's ${CG_RANGE} m range (${Math.round(near[0])} m away).</span>`;
+ if(mode==="map"&&S.w.c==="300mm"){const a=hexIdAt(MP.g.x,MP.g.y),b=hexIdAt(MP.t.x,MP.t.y),nm=i=>(REGIONS.find(r=>r.id===i)||{}).name||i;
+  if(a&&b&&a!==b)st+=` <span class="warn">Gun is in ${nm(a)}, target in ${nm(b)}: each region has its own wind, and it is not known which one the game uses.</span>`}
  $("oSt").innerHTML=st;
  if(BKRG!==MP.rg){BKRG=MP.rg;bkNetsBuild()}bkPanel();
  draw();if(scene){if(isDragging&&fig.classList.contains("mini"))dirty3=true;else build()} // the small preview is rebuilt when it next draws, not on every mouse move
@@ -1146,9 +1158,9 @@ function* posScan(N,far){const w=wpn(),b=ballistics(),WP=windParams(),T={e:MP.t.
  g.putImageData(im,0,0);POS={c,far,x:MP.t.x,y:MP.t.y,n}}
 function posUpdate(){
  if(!posOn||!MP.t||!REG){POS=null;posKey="";posJob++;return}
- const w=wpn(),b=ballistics(),far=w.mx+Math.min(w.mx*0.7,200)+60,near=REGIONS.filter(r=>{const o=offOf(r.id);return Math.hypot(o.x-MP.t.x,o.y-MP.t.y)<far+HEXW/2});
+ const w=wpn(),b=ballistics(),far=w.mx+Math.min(w.mx*0.7,lrWind(w)?320:200)+60,near=REGIONS.filter(r=>{const o=offOf(r.id);return Math.hypot(o.x-MP.t.x,o.y-MP.t.y)<far+HEXW/2});
  for(const r of near)if(!RS.get(r.id)||!RS.get(r.id).pH)ensureRegion(r.id,true);
- const key=[MP.rg,MP.t.x,MP.t.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,JSON.stringify(MP.imp),RES.t,Object.keys(CG).length,...near.map(r=>{const q=RS.get(r.id);return q&&q.h?q.step+(q.img?"i":""):"-"})].join("|");
+ const key=[MP.rg,MP.t.x,MP.t.y,w.n,$("wd").value,$("ws").value,$("wk").value,b.th,b.hc,b.cf,$("r2").checked,JSON.stringify(MP.imp),RES.t,Object.keys(CG).length,...near.map(r=>{const q=RS.get(r.id);return q&&q.h?q.step+(q.img?"i":""):"-"})].join("|");
  if(key===posKey)return;posKey=key;const my=++posJob;for(const _ of posScan(90,far));
  const it=posScan(360,far),step=()=>{if(my!==posJob)return;if(!isDragging&&!panBusy()){const end=performance.now()+6;let r;do r=it.next();while(!r.done&&performance.now()<end);if(r.done){drawSoon();return}}requestAnimationFrame(step)};requestAnimationFrame(step)}
 function posDraw(){posUpdate();if(!POS)return;const [x,y]=w2s(POS.x-POS.far,POS.y-POS.far),w=2*POS.far/PX*view.z,sm=mx.imageSmoothingEnabled;mx.imageSmoothingEnabled=true;mx.drawImage(POS.c,x,y,w,w);mx.imageSmoothingEnabled=sm}
@@ -1285,7 +1297,7 @@ let bkOpen=false;
 function setBk(on){bkOpen=on;document.body.classList.toggle("bkopen",on);if(!on&&MP.tool==="b")setTool("")}
 function markImpact(p){ // impact (map frame, 2D or 3D): measured against the aim that was fired
  const F=MP.shot||(S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null);if(!F)return;
- MP.imp.push({x:p.x,y:p.y,ax:F.A.e,ay:-F.A.n,d:Math.max(1,F.d)});if(MP.imp.length>8)MP.imp.shift();logShot(p,F)}
+ MP.imp.push({x:p.x,y:p.y,ax:F.A.e,ay:-F.A.n,d:Math.max(1,F.d),...(F.in.model.startsWith("lr")?{lr:true}:{})});if(MP.imp.length>8)MP.imp.shift();logShot(p,F)}
 function setTool(t){if(t==="i"&&MP.tool!=="i")MP.shot=S&&MP.g&&MP.t?{...S,g:{...MP.g},t:{...MP.t},in:shotInputs()}:null; // freeze the solution that was fired: every impact marked in one go (a volley) is measured against it
  else if(t!=="i")MP.shot=null;
  MP.tool=t;if(t==="b"&&!bkOpen)setBk(true);$("tG").setAttribute("aria-pressed",t==="g");$("tI").setAttribute("aria-pressed",t==="i");$("tI3").setAttribute("aria-pressed",t==="i");$("hint3").hidden=t!=="i";$("tR").setAttribute("aria-pressed",t==="r");$("tB").setAttribute("aria-pressed",t==="b");
